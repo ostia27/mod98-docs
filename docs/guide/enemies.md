@@ -1,7 +1,7 @@
 # Enemies
 
-An enemy is a monster a zone's pool can spawn: statistics, behaviour and sprite, registered under an id of
-its own.
+An enemy is a monster a zone's pool can spawn. A mod registers statistics, behaviour and sprite under its own
+id.
 
 ```csharp
 using System.Collections.Generic;
@@ -52,25 +52,32 @@ public sealed class ChaseCursor : EnemyBehavior
 ```
 
 `RegisterEnemy` returns `false` and logs the reason when the definition is null, `Id` is empty or already
-registered, `Stats` or `Behaviors` is null, or `Pixels` is not one of the two accepted sizes.
+registered, `Stats` or `Behaviors` is null, `Pixels` is not one of the two accepted sizes or holds fewer than
+`Width * Height` colors.
+
+The monster atlas is built on first use, so register an enemy with `Pixels` during `Load()`; a later call
+returns `false` with `the monster atlas was already built, register enemies during Load()`. An enemy without
+`Pixels` never touches the atlas, and `Pixels` null while `Width` or `Height` is set is rejected.
 
 ## Statistics
 
-`Stats` is the game's own `EnemyStats`: the HP, speed and power tags in the constructor fix the base values,
-`knockback` and `maxAllowed` are copied, `XP` is set on the instance. Wave and floor scaling applies the same
-way it applies to a vanilla enemy.
+`Stats` is the game's own `EnemyStats`: the speed, HP and power tags set the base values in the constructor,
+and `knockback`, `maxAllowed` and `XP` are public fields on the instance. Mod98 keeps the instance you pass and
+the game reads it on every spawn, so wave and floor scaling matches a vanilla enemy.
 
 ## Behaviour
 
-`Behaviors` is a factory called once per spawn: build new instances every time. The class is the game's
-`EnemyBehavior`; `Owner` is the `Enemy` it drives. `Update` runs every frame, `OnHit`, `OnReceivedDamage`,
-`OnEnabled` and `OnDestroy` are the other callbacks, and `GetDescription` feeds the enemy's description text.
+`Behaviors` is a factory called once per spawn: build new instances every time. The base class is the game's
+`EnemyBehavior`; `Owner` is the `Enemy` it drives. `Update` and `GetDescription` are abstract; `OnHit`,
+`OnReceivedDamage`, `OnEnabled`, `OnDestroy` and `Reset` are optional overrides. The description text ends up
+in the enemy's info text.
 
 ## Sprite
 
-`Pixels` is optional. `Width` and `Height` are 48x48 for a still enemy, or 192x48 for four frames played left
-to right from the extended monster atlas. Without `Pixels` the enemy draws the first vanilla monster cell and
-the log says so once.
+`Pixels` is optional. `Width` and `Height` are 48x48 for a single frame, which Mod98 repeats into all four
+frames, or 192x48 for four frames played left to right. Either way the strip goes into the monster atlas.
+Without `Pixels` the enemy draws the first vanilla monster cell, and registration writes a warning to the
+log.
 
 ## Where the enemy appears
 
@@ -87,11 +94,11 @@ if (Api.RegisterZone(zone))
     Log.LogInfo($"zone id: {(int)zone.ZoneID}");
 ```
 
-`EnemyType` is -1 before registration. Vanilla zones keep their own pools, so a mod enemy spawns only in a
-zone whose list contains it. See [Zones](./zones).
+`EnemyType` is -1 before registration. Vanilla zones keep their own pools, so a mod enemy spawns only where
+its id is listed. See [Zones](./zones).
 
 ## Not supported
 
 - Frame sizes other than 48x48 and 192x48.
-- Boss phases beyond the vanilla behaviour.
 - Achievements and statistics for the new type.
+- Boss phases beyond the vanilla behaviour.

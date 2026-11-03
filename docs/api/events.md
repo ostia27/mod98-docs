@@ -1,6 +1,7 @@
 # Events
 
-`Api.Events` re-publishes the game's event bus and adds a frame tick.
+`Api.Events` re-publishes six events of `DesktopSurvivors.Managers.EventManager` and adds a frame tick and a
+one-time ready signal.
 
 ```csharp
 public event Action? EnemyKilled;
@@ -13,14 +14,15 @@ public event Action? FrameUpdate;
 public event Action? GameReady;
 ```
 
-`GameReady` fires once, on the first frame, when a `GraphicsDevice` exists.
+`GameReady` fires once, in the first frame the game updates. `FrameUpdate` follows it in that frame and then
+runs every frame.
 
 ## Dispatch
 
 Handlers run synchronously on the game thread, in subscription order.
 
-Each handler is wrapped in its own `try/catch`: a throwing mod cannot break the game or the other handlers.
+Each handler runs in its own `try/catch`, so a throwing mod cannot break the game or the other handlers.
 After five consecutive failures the handler is unsubscribed and the log names `DeclaringType.Method`.
-Subscribing it again gives a fresh budget.
+Subscribing it again gives a fresh budget; adding the same delegate twice calls it twice.
 
-`FrameUpdate` runs every frame and does not allocate. Keep handlers short; do not block.
+`FrameUpdate` does not allocate. Keep handlers short; do not block.

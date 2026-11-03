@@ -1,7 +1,7 @@
 # Waves
 
 A wave is what a fight spawns: an enemy pool, a spawn interval and a minimum enemy count. The game generates
-one per zone from the zone's enemy list, and a wave registered here replaces it.
+one per zone from the zone's enemy list, and a wave registered for that zone replaces it.
 
 ```csharp
 using System.Collections.Generic;
@@ -39,7 +39,7 @@ registered, `EnemyPool` holds no valid `EnemyTypes` value, `SpawnRate` is not po
 
 | Field | Accepted |
 | --- | --- |
-| `EnemyPool` | vanilla `EnemyTypes` values and ids registered with `RegisterEnemy`; duplicates are dropped, at least one is required |
+| `EnemyPool` | vanilla `EnemyTypes` values and ids registered with `RegisterEnemy`; unknown values and duplicates are dropped with a log warning, at least one valid value is required |
 | `SpawnRate` | any value above 0; the game treats it as the interval between spawn ticks in seconds, so smaller is faster |
 | `MinAmount` | 1 or more; the game adds player danger to it and spawns the shortfall in one tick |
 | `ZoneId` | a `ZoneDefinition.Id` already registered with `RegisterZone`, a vanilla `ZoneManager.ZoneIDs` name such as `"Grove"`, or empty for every zone |
@@ -50,25 +50,30 @@ registered, `EnemyPool` holds no valid `EnemyTypes` value, `SpawnRate` is not po
 
 ## How the replacement works
 
-The game asks `WaveManager.GetRandomWave` for a wave when a round starts and again halfway through a dungeon
-round, or every 30 seconds in survival, endless and the final floor. While a matching wave is registered, its
-pool, interval and count are used instead of the generated values.
+The game asks `WaveManager.GetRandomWave` for a wave at the start of every non-boss room and when survival
+or endless begins. It asks again while a wave runs: once per round at half of
+`GameManager.Instance.SecondsPerRound`, and every 30 seconds outside a dungeon and on the final floor. While a
+matching wave is registered, its pool, interval and count are used instead of the generated values.
 
 - A wave with an empty `ZoneId` applies to every zone, including endless and survival, which the vanilla
   generator fills from a random zone.
 - Several waves for the same zone are picked at random, one per generated wave.
 - Waves only cover regular fights. Boss fights build their own `WaveData` in the boss behaviour and are left
   untouched.
-- `WaveManager.CurrentWaveIndex` keeps rising while your wave runs, so enemy HP, power and XP scaling continue
-  as in vanilla.
+- `WaveManager.CurrentWaveIndex` keeps rising while your wave runs, so enemy HP, power and XP scaling
+  continues as in vanilla.
+- On the final floor the wave timer advances at double speed, so its 30 second re-roll arrives after about
+  15 real seconds.
 
 ## Not supported
 
-- Changing `SpawnRate` or `MinAmount` while a round runs; register a different wave instead.
+- Changing `SpawnRate` or `MinAmount` on the definition after the call: `RegisterWave` copies both values
+  into a `WaveData` when it runs, so later edits change nothing. A second wave for the same zone joins the
+  pool and is picked at random, so a registered wave cannot be replaced.
 - Time-scripted waves within one round, elite or champion modifiers, and spawn positions.
-- Raising the 300 enemy cap, which is a constant in `WaveManager.Update`.
+- Raising the 300 enemy cap: `MAX_ENEMY_COUNT` is a private constant in `WaveManager`.
 - Boss waves, and the enemy list `ZoneData.enemyTypes`, which keeps feeding the vanilla generator.
 
 ## Save data
 
-`save.dat` stores no wave data. Registering or removing a wave changes nothing on disk.
+`save.dat` stores no wave data, so registering or removing a wave leaves an existing save alone.

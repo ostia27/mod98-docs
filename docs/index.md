@@ -17,6 +17,6 @@ features:
   - title: Content
     details: Weapons, passives, item drops and their icons, registered from one call.
   - title: Assets
-    details: Replace sprites and sounds by name, or load PNG and OGG from your mod folder.
+    details: Replace sprites and sounds by name, or load PNG and WAV files from your mod folder.
   - title: Events
     details: Enemy kills, level ups, waves, pickups and a per-frame tick, with per-handler isolation.

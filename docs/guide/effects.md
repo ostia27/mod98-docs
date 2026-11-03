@@ -1,7 +1,7 @@
 # Effects
 
-Two kinds of random effects can be extended: injections on weapons and the cards of a chance room. Both
-draw from a list the game fills by scanning its own assembly, so a mod registers its types:
+Mod98 extends two effect pools: injections on weapons and the cards of a chance room. The game fills each
+pool by scanning its own assembly, and a mod appends its types to the same lists:
 
 ```csharp
 Api.RegisterStatInjection(typeof(SharpInjection));
@@ -9,12 +9,12 @@ Api.RegisterNegativeInjection(typeof(RustyInjection));
 Api.RegisterChanceEffect(typeof(SpoiledCard), positive: false);
 ```
 
-Register in `Load()`: injections are built when an injection appears and chance effects when a chance room
-is built, and a registration after that only affects the next one.
+Register during `Load()`. The lists are read when the game builds an injection or a chance card, so a type
+registered after that appears only in the next one.
 
 ## Injections
 
-An injection has a stat effect plus a bonus effect. The stat part must derive from `StatInjectionEffect`, the
+An injection carries a stat effect and a bonus effect. The stat part derives from `StatInjectionEffect`, the
 bonus part from `PositiveInjectionEffect` or `NegativeInjectionEffect`. All three take one `Random` in the
 constructor, which the game passes to `Activator.CreateInstance`:
 
@@ -41,17 +41,19 @@ public sealed class SharpInjection : StatInjectionEffect
 }
 ```
 
-`valueA` and `valueB` are rolled once from the `minValueA`..`maxValueA` and `minValueB`..`maxValueB` ranges.
-`EffectDescription` replaces `[VA]` and `[VB]` with them, percent values as `12.5%`. The effect appears under
-`EffectTitle` next to the bonus part, so keep it short.
+`valueA` and `valueB` are rolled once in the constructor from the `minValueA`..`maxValueA` and
+`minValueB`..`maxValueB` ranges, rounded to two decimals (whole numbers when `IsInt` is true).
+`EffectDescription` replaces `[VA]` and `[VB]` with them: with `IsPercent` a value is multiplied by 100 and
+printed with one decimal and a `%` sign (`0.125` reads `12.5%`), otherwise with one decimal, trailing zeros
+dropped. `EffectTitle` is abstract, so every subclass supplies one.
 
-The base type decides the pool, not the name: a `StatInjectionEffect` is never picked as a bonus and a
-`PositiveInjectionEffect` never as a stat effect. Overlapping `Register*Injection` calls are rejected with
-`false` and a log line naming the type.
+Each registration checks the base class: `RegisterStatInjection` accepts only a `StatInjectionEffect`, the
+other two only their own base type. A type cannot sit in two slots, and a repeat call returns `false` with a
+log line naming the type.
 
 ## Chance effects
 
-The chance room offers a positive and a negative card. A mod effect derives from `ChanceEffect_Positive` or
+The chance room deals a positive and a negative card. A mod effect derives from `ChanceEffect_Positive` or
 `ChanceEffect_Negative`, needs a public parameterless constructor and describes itself:
 
 ```csharp
@@ -67,9 +69,11 @@ public sealed class SpoiledCard : ChanceEffect_Negative
 }
 ```
 
-`OnObtained` runs once, when the card is revealed and lost. The text is appended to the card text, so start
-it with a space and end it with a full stop.
+The game creates one effect of each kind when the card is built, and calls `OnObtained` on the one the flip
+matched: positive when it is won, negative when it is lost. The option text is `"Win to"` or `"Lose to"`
+followed by `GetDescription()`, so start the text with a space and end it with a full stop.
 
-`RegisterChanceEffect` writes into the private list of `ChanceEffectManager`, which the game fills at
-startup. The call returns `false` and logs the type and the reason when the type is null, derives from the
-wrong base class, is abstract, is already registered, or when the list cannot be read.
+`RegisterChanceEffect` appends the type to the private `positiveEffectTypes` or `negativeEffectTypes` list of
+`ChanceEffectManager`, which the game fills in its static constructor. The call returns `false` and logs the
+reason when the type is null, derives from the wrong base class, is abstract, or is already registered. If
+the game has no such field, Mod98 logs that once and every call returns `false`.

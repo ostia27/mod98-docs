@@ -1,7 +1,7 @@
 # Rooms
 
-A room registration tells the generator which shop and chance rooms a mod zone gets. The game builds the
-room graph, the fight rooms and the boss room; the registered pool only decides the type of the support rooms.
+A room registration adds a type to the pool of a mod zone. The game builds the room graph, the fight rooms
+and the boss room; the pool only decides what the zone's shop and chance rooms become.
 
 ```csharp
 using System.Collections.Generic;
@@ -55,7 +55,8 @@ public sealed class MyPlugin : BasePlugin
 
 `RegisterRoom` returns `false` and logs the reason when the definition is null, `Id` is empty or already
 registered, `ZoneId` is empty or names no zone registered with `RegisterZone`, `Type` is a room type the
-generator cannot place, or `Weight` is below 1.
+generator cannot place, or `Weight` is below 1. Room ids are unique across all zones, and `Id` and `ZoneId`
+are compared case-insensitively.
 
 ## Values the game accepts
 
@@ -76,16 +77,19 @@ character, the same wall, door and furniture art from `ArtZone`.
 - Unregistered zones, including every vanilla zone, are not touched.
 - Fight and boss rooms are never replaced: the stairs appear only after `GetFightsOnFloor()` fight rooms are
   cleared, so a floor without them cannot be finished.
-- A zone with a pool of a single `Shop` room behaves like vanilla; `Chance` rooms carry no fight and no cost.
+- A pool that holds only `Shop` entries turns the zone's chance rooms into shops, because the drawn type
+  replaces the generated one. `Chance` rooms carry no fight and no cost.
 - Several mods may add rooms to the same zone; all of them are pooled.
+- The first room registered for a zone writes a warning to the log: the pool covers the shop and chance rooms
+  only, while fight rooms, boss rooms, furniture and door art stay vanilla.
 
 ## Not supported
 
 - Custom furniture, prop layout or room size. `RoomData.GenerateRoom` builds room contents in a switch over
   the room type, with no builder to hook, so a mod zone's rooms are furnished by the game.
 - Adding rooms beyond the generated count, or removing the shop or chance room altogether.
-- `RoomData.RoomType.Fight`, `Boss` and `Choice`, which the generator either fixes or never places.
+- `RoomData.RoomType.Fight` and `Boss` are fixed by the generator, and `Choice` is never placed.
 
 ## Save data
 
-`save.dat` stores no room data. Registering or removing rooms changes nothing on disk.
+`save.dat` stores no room data, so the room pool does not affect an existing save.
