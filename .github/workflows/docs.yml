@@ -1,0 +1,55 @@
+name: Deploy docs
+
+# VitePress 1.6.4 (stable). 2.0 is still alpha as of 2026-10 (2.0.0-alpha.21):
+# ESM-only, Vite 7/8, Node 20.19+. The config is already .mts, so the upgrade
+# will not need a rewrite; revisit when 2.0 ships stable.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Set the repository variable VITEPRESS_BASE_PATH to "/" for a custom domain
+      # or to "/<repo>/" for a project site. Defaults to the repository name.
+      - name: Build
+        env:
+          DOCS_BASE: ${{ vars.VITEPRESS_BASE_PATH || format('/{0}/', github.event.repository.name) }}
+        run: npm run build
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/.vitepress/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
