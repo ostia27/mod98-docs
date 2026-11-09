@@ -27,6 +27,8 @@ export default defineConfig({
             { text: 'Rooms', link: '/guide/rooms' },
             { text: 'Enemies', link: '/guide/enemies' },
             { text: 'Waves', link: '/guide/waves' },
+            { text: 'Cursors', link: '/guide/cursors' },
+            { text: 'Packs', link: '/guide/packs' },
             { text: 'Assets', link: '/guide/assets' },
             { text: 'Effects', link: '/guide/effects' },
             { text: 'Run state', link: '/guide/run-state' },

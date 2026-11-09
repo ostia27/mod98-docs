@@ -7,7 +7,7 @@
    `Desktop Survivors 98.runtimeconfig.json`.
 4. Start the game from Steam.
 
-Check `BepInEx/LogOutput.log`: it must contain `BepInEx 6.0.0-be.697` and `Loading [Mod98 0.9.0]`.
+Check `BepInEx/LogOutput.log`: it must contain `BepInEx 6.0.0-be.697` and `Loading [Mod98 0.10.0]`.
 
 Mods go to `BepInEx/plugins/`. A mod is a `.dll`, optionally with a folder next to it.
 

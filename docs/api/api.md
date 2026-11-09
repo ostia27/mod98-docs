@@ -4,7 +4,7 @@
 report the same failure as `false`, `-1`, `null`, or `""` for `DataDirectory`.
 
 ```csharp
-public const string Version;                       // "0.9.0"
+public const string Version;                       // "0.10.0"
 public static Events Events { get; }
 ```
 
@@ -126,6 +126,30 @@ first. While that zone is current, every `Content/Music/...` load uses the custo
 the MIDI variants all play it. The game keeps its fades, pause, combat switch and volume. See
 [Zones](../guide/zones#music).
 
+### Cursors
+
+```csharp
+public static bool RegisterCursor(CursorDefinition cursor);
+
+public sealed class CursorDefinition
+{
+    public string Title { get; set; }
+    public string BonusDescription { get; set; }
+    public PlayerStats Stats { get; set; }             // required
+    public ItemIDs StartingWeapon { get; set; }        // vanilla ItemIDs value
+    public Color[]? Pixels { get; set; }               // 32x32
+    public int OriginX { get; set; }
+    public int OriginY { get; set; }
+    public CursorManager.CursorType CursorType { get; } // assigned by RegisterCursor, 100 up
+}
+```
+
+`RegisterCursor` adds the cursor to `CursorManager.allCursorData` and to the run setup menu. It assigns a
+`CursorManager.CursorType` value from 100 up, pushes the 32x32 icon into `Spr_UI_CursorIcons`, and makes
+`CursorData.Available()` and `Purchased()` return `true` for it. It returns `false` and logs when `Title` is
+empty, `Pixels` is null or not 32x32, `StartingWeapon` is not a vanilla `ItemIDs` value, or the cursor atlas
+was already built. See [Cursors](../guide/cursors).
+
 ## Rooms
 
 ```csharp
@@ -228,6 +252,31 @@ none.
 `LoadTexture` / `LoadSound` resolve `relativePath` against the calling mod's DLL. `LoadTexture` needs a
 `GraphicsDevice`, so call it from `GameReady`; `LoadSound` reads RIFF/WAVE files and works in `Load()`. The
 overload taking an `Assembly` is for helpers whose code lives in another DLL than the assets.
+
+### Pixels and textures
+
+```csharp
+public static Color[]? LoadPixels(string relativePath, out int width, out int height);
+public static Color[]? LoadPixels(Assembly owner, string relativePath, out int width, out int height);
+public static Texture2D? CreateTexture(Color[] pixels, int width, int height, bool premultiplyAlpha = true);
+```
+
+`LoadPixels` decodes a PNG, JPEG, BMP, TGA, GIF, HDR or PSD file into row-major RGBA colors without a
+`GraphicsDevice`, so icons, cursor images and enemy strips can be prepared in `Load()`. Paths resolve against
+the calling mod's DLL like `LoadTexture`, and the `Assembly` overload is for helpers in another DLL. The `width`
+and `height` outputs receive the decoded size; both are `0` when the call fails.
+
+`CreateTexture` uploads the colors and needs the game's `GraphicsDevice`, so call it from `GameReady` or later.
+From `Load()` it returns `null` and logs that the device is missing. It copies the array, so later changes to
+`pixels` do not reach the texture.
+
+Straight alpha is premultiplied by default, which is the format the game atlases use. Fully transparent and
+fully opaque pixels are left alone; only partial alpha scales the color channels. Pass `premultiplyAlpha: false`
+for images that are already premultiplied.
+
+Both calls return `null` and log instead of throwing. `CreateTexture` also rejects a null array, a width or
+height below 1, or fewer than `width * height` colors. `Mod98.Packs` uses the two calls for pack sprites and
+cursor icons; see [Packs](../guide/packs).
 
 ## Icons
 

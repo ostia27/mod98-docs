@@ -20,3 +20,7 @@ features:
     details: Replace sprites and sounds, load PNG and WAV files, or give a zone its own OGG music.
   - title: Events
     details: Enemy kills, level ups, wave changes and a per-frame tick, isolated per handler.
+  - title: Cursors
+    details: Register a cursor with its own stats, starting weapon and 32x32 icon.
+  - title: Packs
+    details: Turn a folder of assets into sprite and sound replacements, zone music and extra cursors, without C#.
