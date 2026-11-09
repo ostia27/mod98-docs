@@ -20,15 +20,15 @@ public sealed class MyPlugin : BasePlugin
 {
     public override void Load()
     {
-        Api.RegisterWeapon(typeof(MyWeapon));
+        Api.RegisterWeapon<MyWeapon>();
         Api.Events.EnemyKilled += () => Log.LogInfo("kill");
     }
 }
 ```
 
 A content type must be `public`, non-abstract, and have a public parameterless constructor: the game
-creates items with `Activator.CreateInstance`. Registration checks only the base class. A type the game cannot
-construct is accepted and then never appears; that failure is silent, not logged.
+creates items with `Activator.CreateInstance`. Registration checks the base class and the constructor and
+returns `false` with a log line when either is wrong.
 
 Build, then copy the DLL into `BepInEx/plugins/`. The log shows `Loading [My Mod 1.0.0]`.
 

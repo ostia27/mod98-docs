@@ -18,8 +18,9 @@ bundles its own copy of `Mod98.dll` fails as well: two copies of one assembly br
 ## An icon is missing or garbage
 
 Check the log. `RegisterWeaponIcon` and `RegisterPassiveIcon` return `-1` and log the reason when `pixels` is
-null, `width` or `height` is not positive, `pixels` holds fewer than `width * height` entries, or the atlas
-was already built. That last case prints `register icons during Load()`.
+null, `width` or `height` differs from the cell (36x36 for weapons, 32x32 for passives), `pixels` holds fewer
+than `width * height` entries, or the atlas was already built. That last case prints
+`register icons during Load()`.
 
 ## Where is the API documentation?
 

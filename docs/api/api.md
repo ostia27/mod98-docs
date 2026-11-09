@@ -4,7 +4,7 @@
 report the same failure as `false`, `-1`, `null`, or `""` for `DataDirectory`.
 
 ```csharp
-public const string Version;                       // "0.8.0"
+public const string Version;                       // "0.9.0"
 public static Events Events { get; }
 ```
 
@@ -31,7 +31,12 @@ public static void Heal(float amount);
 public static void Damage(float amount);
 public static int Currency { get; }                // rounded to the nearest unit
 public static void AddCurrency(int amount);
+public static bool TryGetState(out GameState state);
 ```
+
+`TryGetState` reads player, round flag, health, max health and currency in one pass, so the values belong to
+the same moment. It returns `false` only when a game call throws; `GameState.HasPlayer` separates "no player"
+from zero health. The struct exposes `Player`, `HasPlayer`, `RoundRunning`, `Health`, `MaxHealth` and `Currency`.
 
 The properties read the game's own state; the getters return `0` and log when the game throws. `Health` and
 `MaxHealth` report live values whenever the player exists, in a run or in the menu; they are `0` only before
@@ -50,21 +55,25 @@ calls `GameManager.AddCurrency`, which also counts the run income and refreshes 
 public static string DataDirectory { get; }        // %APPDATA%\Desktop Survivors 98\Modding
 ```
 
-Created on first access, `""` when it cannot be created. Subfolders per mod are the mod's own business.
+Created on first access, `""` when it cannot be created. Each mod chooses its own subfolder.
 See [Run state](../guide/run-state).
 
 ## Content
 
 ```csharp
 public static bool RegisterWeapon(Type weaponType);
+public static bool RegisterWeapon<T>() where T : Weapon, new();
 public static bool RegisterPassive(Type passiveType);
+public static bool RegisterPassive<T>() where T : PassiveItem, new();
 public static bool RegisterItemDrop(Type itemDropType);
+public static bool RegisterItemDrop<T>() where T : ItemDrop, new();
 public static int ReserveItemId();                 // owner resolved from the call stack
 public static int ReserveItemId(Assembly owner);
 ```
 
 `Register*` returns `false` when the type is null, is not derived from the matching base class, or is already
-registered. The log names the type and the reason.
+registered. The log names the type and the reason. The generic overloads enforce the base class and the public
+parameterless constructor at compile time and delegate to the `Type` overload.
 
 `ReserveItemId` hands out ids from 9000 upward and remembers the owner. Cast the result into `ItemID`:
 
@@ -103,6 +112,19 @@ dropped). The log names the reason and the zone.
 patches behind that are `Clickable_Door.SetDoorType`, `RoomBorder.ShowWalls` and `Breakable.GetBreakableTypes`,
 plus a `WallpaperManager._dungeonWallpapers` entry added before the first run. Room types come from
 `RegisterRoom`. See [Zones](../guide/zones).
+
+### Music
+
+```csharp
+public static bool RegisterZoneMusic(string zoneId, string explorePath, string? combatPath = null);
+public static bool RegisterZoneMusic(ZoneDefinition zone, string explorePath, string? combatPath = null);
+```
+
+Points the zone at `.ogg` files next to the calling mod's DLL. `combatPath` defaults to `explorePath`. Paths
+resolve like `LoadTexture`; a missing file or a non-OGG file is rejected, and the zone must be registered
+first. While that zone is current, every `Content/Music/...` load uses the custom file, so explore, combat and
+the MIDI variants all play it. The game keeps its fades, pause, combat switch and volume. See
+[Zones](../guide/zones#music).
 
 ## Rooms
 
@@ -183,21 +205,29 @@ their own `WaveData` and are not affected. See [Waves](../guide/waves).
 
 ```csharp
 public static void RegisterSprite(string assetName, Texture2D texture);
+public static void RegisterSprite(SpriteID id, Texture2D texture);
 public static bool TryGetSprite(string assetName, out Texture2D? texture);
+public static bool TryGetSprite(SpriteID id, out Texture2D? texture);
 public static void RegisterSound(string assetName, SoundEffect sound);
+public static void RegisterSound(SoundID id, SoundEffect sound);
 public static bool TryGetSound(string assetName, out SoundEffect? sound);
+public static bool TryGetSound(SoundID id, out SoundEffect? sound);
 public static Texture2D? LoadTexture(string relativePath);
+public static Texture2D? LoadTexture(Assembly owner, string relativePath);
 public static SoundEffect? LoadSound(string relativePath);
+public static SoundEffect? LoadSound(Assembly owner, string relativePath);
 ```
 
-`RegisterSprite` / `RegisterSound` replace a vanilla asset by its `SpriteID` / `SoundID` name. The name is
+`RegisterSprite` / `RegisterSound` replace a vanilla asset by its `SpriteID` / `SoundID`; the typed overloads
+take the enum member directly. The string name is
 matched against `id.ToString()` and is not validated; the comparison ignores case, so a misspelt name is
 accepted and never used. The last registration for a name wins and the log reports the conflict.
 `TryGetSprite` and `TryGetSound` return the asset a mod registered under that name and `false` when there is
 none.
 
 `LoadTexture` / `LoadSound` resolve `relativePath` against the calling mod's DLL. `LoadTexture` needs a
-`GraphicsDevice`, so call it from `GameReady`; `LoadSound` reads RIFF/WAVE files and works in `Load()`.
+`GraphicsDevice`, so call it from `GameReady`; `LoadSound` reads RIFF/WAVE files and works in `Load()`. The
+overload taking an `Assembly` is for helpers whose code lives in another DLL than the assets.
 
 ## Icons
 
@@ -207,17 +237,20 @@ public static int RegisterPassiveIcon(Color[] pixels, int width, int height);  /
 ```
 
 Returns the value to use for `SpriteIndex`, or `-1` when the icon is rejected: `pixels` is null, `width` or
-`height` is not positive, `pixels` holds fewer than `width * height` entries, or the atlas was already built.
-The size is not compared with the cell, so a 16x16 image is accepted and drawn into the top left corner of a
-36x36 or 32x32 cell, and a larger image is clipped to the cell.
+`height` differs from the cell (36 for weapons, 32 for passives), `pixels` holds fewer than `width * height`
+entries, or the atlas was already built.
 
 ## Effects
 
 ```csharp
 public static bool RegisterStatInjection(Type effectType);       // StatInjectionEffect
+public static bool RegisterStatInjection<T>() where T : StatInjectionEffect;
 public static bool RegisterPositiveInjection(Type effectType);   // PositiveInjectionEffect
+public static bool RegisterPositiveInjection<T>() where T : PositiveInjectionEffect;
 public static bool RegisterNegativeInjection(Type effectType);   // NegativeInjectionEffect
+public static bool RegisterNegativeInjection<T>() where T : NegativeInjectionEffect;
 public static bool RegisterChanceEffect(Type effectType, bool positive);
+public static bool RegisterChanceEffect<T>(bool positive) where T : ChanceEffect;
 ```
 
 The injection methods append to the type lists of `DesktopSurvivors98.Shared.Behaviors.Injections.InjectionData`
@@ -227,8 +260,8 @@ constructor taking one `Random` is required.
 
 `RegisterChanceEffect` appends to the private list inside `ChanceEffectManager` that the chance room draws
 from: `positive: true` needs a `ChanceEffect_Positive` subclass, `false` a `ChanceEffect_Negative` one.
-It returns `false` for the same reasons, and also when the game's list field cannot be read; that failure is
-logged once. A successful registration logs the new pool size.
+It returns `false` for the same reasons, when the type has no public parameterless constructor, and when the
+game's list field cannot be read; that failure is logged once. A successful registration logs the new pool size.
 
-Both families take effect only for material created after the call, so register during `Load()`.
+Both families take effect only for effects created after the call, so register during `Load()`.
 See [Effects](../guide/effects).

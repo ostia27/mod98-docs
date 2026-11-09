@@ -4,7 +4,7 @@ layout: home
 hero:
   name: Mod98
   text: Modding API for Desktop Survivors 98
-  tagline: Write a BepInEx plugin, register content, ship it.
+  tagline: A BepInEx 6 plugin that exposes Mod98.Api to mods.
   actions:
     - theme: brand
       text: Get started
@@ -15,8 +15,8 @@ hero:
 
 features:
   - title: Content
-    details: Weapons, passives, item drops and their icons, registered from one call.
+    details: Register weapons, passives, item drops and their icons.
   - title: Assets
-    details: Replace sprites and sounds by name, or load PNG and WAV files from your mod folder.
+    details: Replace sprites and sounds, load PNG and WAV files, or give a zone its own OGG music.
   - title: Events
-    details: Enemy kills, level ups, waves, pickups and a per-frame tick, with per-handler isolation.
+    details: Enemy kills, level ups, wave changes and a per-frame tick, isolated per handler.

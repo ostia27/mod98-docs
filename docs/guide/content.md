@@ -1,13 +1,14 @@
 # Content
 
 ```csharp
-Api.RegisterWeapon(typeof(MyWeapon));
-Api.RegisterPassive(typeof(MyPassive));
-Api.RegisterItemDrop(typeof(MyDrop));
+Api.RegisterWeapon<MyWeapon>();
+Api.RegisterPassive<MyPassive>();
+Api.RegisterItemDrop<MyDrop>();
 ```
 
-Each call returns `false` and logs a reason when the type is null, does not derive from the right base class,
-or is already registered.
+The generic overloads check the base class and the public parameterless constructor at compile time. The
+`Type` overloads return `false` and log a reason when the type is null, does not derive from the right base
+class, has no public parameterless constructor, or is already registered.
 
 ## Item ids
 

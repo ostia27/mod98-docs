@@ -43,7 +43,7 @@ or `EnemyTypes` holds no valid value. `Id` is compared case-insensitively.
 | Field | Accepted |
 | --- | --- |
 | `EnemyTypes` | vanilla `EnemyTypes` values and ids assigned by `RegisterEnemy`; duplicates and unknown values are dropped, at least one valid value is required |
-| `Music` | vanilla `MusicPlayer.MusicID`; the game resolves tracks by enum name, so new files cannot be added |
+| `Music` | vanilla `MusicPlayer.MusicID`, or OGG files set with `RegisterZoneMusic`; see [Music](#music) |
 | `ArtZone` | `Grove`, `Hollow`, `Dunes`, `Prison`, `Undercroft` or `Bastion` |
 | `Boss` | `Milo`, `Dusty`, `Tatter`, `Tap` or `MisterChannel` |
 | `SecondsPerRoom` | 1 or more (60 by default); copied into `ZoneData.secondsPerRoom`, which this build never reads |
@@ -52,8 +52,20 @@ Register an enemy with `RegisterEnemy` before a zone that lists its id: `Registe
 know, and a zone left with no valid value is rejected; vanilla `EnemyTypes` values need no ordering.
 
 The boss character is shared with the vanilla zone that uses it: defeating it in a mod zone sets the same
-defeat flag and unlocks the same program. `Swordy` is rejected because `ZoneCharacter` has no sprite for it,
+defeat flag and unlocks the same program. `Swordy` is rejected because `ZoneCharacter` has no idle sprite for it,
 and `Toot` because it only appears next to `Tap`.
+
+## Music
+
+`Music` picks a vanilla track. To use your own, call `RegisterZoneMusic` after the zone is registered:
+
+```csharp
+Api.RegisterZoneMusic(zone, "assets/explore.ogg", "assets/combat.ogg");
+```
+
+Both files sit next to the mod DLL. The combat file is optional; without it the explore track is used for both
+states. Only OGG Vorbis is supported. While the zone is loaded, the game's music player plays these files
+through the same fades, pause and volume controls as vanilla music.
 
 ## Starting the zone
 
@@ -84,7 +96,8 @@ can be chosen per zone with `RegisterRoom`; see [Rooms](rooms).
 - Custom room layouts. Rooms are built inside `RoomData.GenerateRoom` from `GameObject` and behaviour
   internals, with no builder abstraction to hook, so only the room *types* can be chosen.
 - Zone icons and zone-list entries.
-- Zone-specific achievements, music files and backgrounds beyond those of `ArtZone`.
+- Zone-specific achievements and backgrounds beyond those of `ArtZone`.
+- Custom MIDI remixes: a custom track replaces both the normal and the MIDI variant.
 - `ZoneManager.ZoneIDs` stays a compile-time enum, so `Enum.IsDefined` is `false` for `zone.ZoneID`.
 
 ## Save data
