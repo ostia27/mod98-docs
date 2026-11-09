@@ -9,6 +9,7 @@ var cursor = new CursorDefinition
     Title = "Test Cursor",
     BonusDescription = "Starts with a CD launcher.",
     StartingWeapon = ItemIDs.CDLauncher,
+    Stats = new PlayerStats { maxHealth = 100f, reach = 30f },
     Pixels = BuildPixels(),
 };
 
@@ -16,8 +17,8 @@ if (!Api.RegisterCursor(cursor))
     Log.LogError("cursor rejected");
 ```
 
-`Pixels` is a 32x32 `Color[]`; `Stats` is required. `OriginX` and `OriginY` set the hotspot and default to 10
-and 6.
+`Pixels` is a 32x32 `Color[]`; `Stats` is required. `StartingWeapon` defaults to `ItemIDs.CDLauncher`.
+`OriginX` and `OriginY` set the hotspot and default to 10 and 6.
 
 `RegisterCursor` assigns a `CursorManager.CursorType` value from 100 up, adds the cursor to the run setup
 menu and reports it as available and owned. Call it during `Load()`, before the cursor atlas is built. At

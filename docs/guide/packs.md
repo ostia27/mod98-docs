@@ -2,25 +2,45 @@
 
 Mod98.Packs is a separate BepInEx plugin that reads folders of assets and applies them to the game: sprite and
 sound replacements, per-zone music and extra cursors. A pack is a directory with a `pack.json` manifest and the
-files it names; no C# is required.
+files it names; no C# is required. Mod98.Packs 0.1.0 requires Mod98 0.10.0 and ships as its own
+`Mod98.Packs-0.1.0.zip`, not inside the main Mod98 archive.
 
 ## Install
 
 1. Close the game.
-2. Copy `Mod98.Packs.dll` to `BepInEx/plugins/`, next to `Mod98.dll`.
-3. Create `BepInEx/plugins/Mod98Packs/` and put one subdirectory per pack inside.
-4. Start the game and check `BepInEx/LogOutput.log` for `Loading [Mod98 Packs 0.1.0]` and a summary line for
+2. Install Mod98 0.10.0 first; see [Install](./install).
+3. Build `Mod98.Packs-0.1.0.zip` in the `mod98` source tree:
+
+   ```bash
+   dotnet build src/Mod98.Packs/Mod98.Packs.csproj -c Release
+   python pack/build-packs.py
+   ```
+
+   The script writes `dist/Mod98.Packs-0.1.0.zip` and stops when the plugin DLL is missing. If you build both
+   archives in one go, run it after `pack/build.py`, which deletes the whole `dist/` directory. Extract the
+   archive into the game folder. It is a separate archive and adds only two files:
+   - `BepInEx/plugins/Mod98.Packs.dll`
+   - `BepInEx/plugins/Mod98.Packs/README.md`
+
+   The readme sits in its own folder so it does not collide with `BepInEx/plugins/README.md` from the main
+   pack. The archive holds no `BepInEx/core`, no startup hook, no replaced `Desktop Survivors 98.*` files and
+   no `Mod98.dll`, so installing both zips in either order overwrites nothing twice.
+4. Create `BepInEx/plugins/Mod98Packs/` and put one subdirectory per pack inside.
+5. Start the game and check `BepInEx/LogOutput.log` for `Loading [Mod98 Packs 0.1.0]` and a summary line for
    each pack.
 
-The plugin declares `[BepInDependency("mod98")]`, so Mod98 loads first and packs stay disabled without
-`Mod98.dll`. Packs are data only: they edit no existing game file and add no cursor entry to `save.dat`. A pack
-cursor writes the same `<Title>.cur` image under `Content/Sprites/Cursors` as a cursor registered from C#.
+The plugin declares `[BepInDependency("mod98", "0.10.0")]`, so Mod98 0.10.0 or newer loads first and packs
+stay disabled without `Mod98.dll`. Packs are data only: they edit no existing game file and add no cursor entry
+to `save.dat`. A pack cursor writes the same `<Title>.cur` image under `Content/Sprites/Cursors` as a cursor
+registered from C#.
 
 ## Folder layout
 
 ```text
 BepInEx/plugins/
   Mod98.Packs.dll
+  Mod98.Packs/
+    README.md
   Mod98.dll
   Mod98Packs/
     pixelpack/

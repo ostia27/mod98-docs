@@ -22,6 +22,17 @@ created in `LoadContent`, so it exists in the menu as well. Use `IsRoundRunning`
 active. `TryGetPlayer` returns `false` when the player does not exist yet or the game call throws, and
 `Player` wraps it. `IsModLoaded` checks BepInEx's plugin list by GUID.
 
+## Game ready
+
+```csharp
+public static void WhenGameReady(Action callback);
+```
+
+Runs `callback` when the game is ready. If `Events.GameReady` has already fired, it runs immediately;
+otherwise it is subscribed once and the subscription is removed before the call. A null callback is logged
+and ignored, and an exception from the callback is caught and logged, so `WhenGameReady` never throws into the
+game loop. Use it instead of subscribing to `GameReady` when the call site may run after the first frame.
+
 ## Run state
 
 ```csharp
@@ -107,11 +118,13 @@ public sealed class ZoneDefinition
 dropped). The log names the reason and the zone.
 
 `ZoneID` is not an `Enum` member: use the property to start the zone with
-`GameManager.LoadAndBeginZone`. Mod zones are absent from the vanilla zone list and `Available()` returns
-`false` for them. A registered zone borrows the walls, doors, furniture and wallpaper of `ArtZone`; the
-patches behind that are `Clickable_Door.SetDoorType`, `RoomBorder.ShowWalls` and `Breakable.GetBreakableTypes`,
-plus a `WallpaperManager._dungeonWallpapers` entry added before the first run. Room types come from
-`RegisterRoom`. See [Zones](../guide/zones).
+`GameManager.LoadAndBeginZone`. Mod98 adds a button for a registered zone to the Zone Selection menu, and the
+button and the zone preview header use the `ArtZone` icon. `ZoneData.Available()` still returns `false` for a
+mod zone on purpose: `GameManager.Initialize` takes the last available zone as `currentZone`, so a zone that
+claimed `true` would be the zone the game starts in. A registered zone borrows the walls, doors, furniture and
+wallpaper of `ArtZone`; the patches behind that are `Clickable_Door.SetDoorType`, `RoomBorder.ShowWalls` and
+`Breakable.GetBreakableTypes`, plus a `WallpaperManager._dungeonWallpapers` entry added before the first run.
+Room types come from `RegisterRoom`. See [Zones](../guide/zones).
 
 ### Music
 
@@ -133,22 +146,41 @@ public static bool RegisterCursor(CursorDefinition cursor);
 
 public sealed class CursorDefinition
 {
-    public string Title { get; set; }
-    public string BonusDescription { get; set; }
-    public PlayerStats Stats { get; set; }             // required
-    public ItemIDs StartingWeapon { get; set; }        // vanilla ItemIDs value
-    public Color[]? Pixels { get; set; }               // 32x32
-    public int OriginX { get; set; }
-    public int OriginY { get; set; }
-    public CursorManager.CursorType CursorType { get; } // assigned by RegisterCursor, 100 up
+    public string Title { get; set; } = "";
+    public string BonusDescription { get; set; } = "";
+    public PlayerStats Stats { get; set; } = null!;      // required
+    public ItemIDs StartingWeapon { get; set; } = ItemIDs.CDLauncher;
+    public Color[]? Pixels { get; set; }                 // 32x32, required
+    public int OriginX { get; set; } = 10;
+    public int OriginY { get; set; } = 6;
+    public CursorManager.CursorType CursorType { get; }   // assigned by RegisterCursor, 100 up
 }
 ```
 
 `RegisterCursor` adds the cursor to `CursorManager.allCursorData` and to the run setup menu. It assigns a
 `CursorManager.CursorType` value from 100 up, pushes the 32x32 icon into `Spr_UI_CursorIcons`, and makes
-`CursorData.Available()` and `Purchased()` return `true` for it. It returns `false` and logs when `Title` is
-empty, `Pixels` is null or not 32x32, `StartingWeapon` is not a vanilla `ItemIDs` value, or the cursor atlas
-was already built. See [Cursors](../guide/cursors).
+`CursorData.Available()` and `Purchased()` return `true` for it. `StartingWeapon` defaults to
+`ItemIDs.CDLauncher`; the hotspot defaults to (10, 6).
+
+It returns `false` and logs one of these reasons:
+
+- Three mod cursors are already registered (`at most 3 mod cursors are supported`); packs and C# plugins share
+  the limit.
+- This `CursorDefinition` was already registered, or its `CursorType` is no longer -1
+  (`this CursorDefinition is already registered`): create a new definition instead of reusing one.
+- `Title` is empty or whitespace (`Title is empty`).
+- `Title` contains a character Windows rejects in a file name (`Title '...' contains characters that cannot be
+  used in a file name`): the title is the name of the `.cur` file Mod98 writes.
+- `Title` is reserved by the game (`Title '...' is reserved by the game`): every `CursorManager.CursorType`
+  member name, plus `Default`, `Hand`, `SizeNWSE` and `SizeNESW`.
+- Another registered cursor uses the same `Title`, compared without case (`a cursor titled '...' is already
+  registered`).
+- `Stats` is null (`Stats is null`).
+- `Pixels` is null or does not hold exactly 32x32 pixels (`Pixels is null`, `... pixels given, 32x32 expected`).
+- `StartingWeapon` is not a vanilla `ItemIDs` value (`StartingWeapon '...' is not a vanilla ItemIDs value`).
+- The cursor atlas was already built (`cursor atlas was already built, register cursors during Load()`).
+
+See [Cursors](../guide/cursors).
 
 ## Rooms
 
@@ -228,12 +260,12 @@ their own `WaveData` and are not affected. See [Waves](../guide/waves).
 ## Assets
 
 ```csharp
-public static void RegisterSprite(string assetName, Texture2D texture);
-public static void RegisterSprite(SpriteID id, Texture2D texture);
+public static bool RegisterSprite(string assetName, Texture2D texture);
+public static bool RegisterSprite(SpriteID id, Texture2D texture);
 public static bool TryGetSprite(string assetName, out Texture2D? texture);
 public static bool TryGetSprite(SpriteID id, out Texture2D? texture);
-public static void RegisterSound(string assetName, SoundEffect sound);
-public static void RegisterSound(SoundID id, SoundEffect sound);
+public static bool RegisterSound(string assetName, SoundEffect sound);
+public static bool RegisterSound(SoundID id, SoundEffect sound);
 public static bool TryGetSound(string assetName, out SoundEffect? sound);
 public static bool TryGetSound(SoundID id, out SoundEffect? sound);
 public static Texture2D? LoadTexture(string relativePath);
@@ -242,16 +274,19 @@ public static SoundEffect? LoadSound(string relativePath);
 public static SoundEffect? LoadSound(Assembly owner, string relativePath);
 ```
 
-`RegisterSprite` / `RegisterSound` replace a vanilla asset by its `SpriteID` / `SoundID`; the typed overloads
-take the enum member directly. The string name is
-matched against `id.ToString()` and is not validated; the comparison ignores case, so a misspelt name is
-accepted and never used. The last registration for a name wins and the log reports the conflict.
+`RegisterSprite` / `RegisterSound` replace a vanilla asset. The string overload resolves `assetName` through
+`SpriteID` / `SoundID`, stores the canonical `id.ToString()`, and returns `false` with a log line for an empty
+or unknown name (`not a SpriteID name, check the spelling`), a null texture or sound, or an internal error.
+The typed overloads take the enum member, pass `id.ToString()`, and return `false` for a null asset, an
+undefined enum value, or an internal error. The last registration for a name wins and the log reports the
+conflict.
 `TryGetSprite` and `TryGetSound` return the asset a mod registered under that name and `false` when there is
 none.
 
 `LoadTexture` / `LoadSound` resolve `relativePath` against the calling mod's DLL. `LoadTexture` needs a
-`GraphicsDevice`, so call it from `GameReady`; `LoadSound` reads RIFF/WAVE files and works in `Load()`. The
-overload taking an `Assembly` is for helpers whose code lives in another DLL than the assets.
+`GraphicsDevice`, so call it from `GameReady`, or through `Api.WhenGameReady` when the call site may run after
+the event. `LoadSound` reads RIFF/WAVE files and works in `Load()`. The overload taking an `Assembly` is for
+helpers whose code lives in another DLL than the assets.
 
 ### Pixels and textures
 
@@ -281,13 +316,16 @@ cursor icons; see [Packs](../guide/packs).
 ## Icons
 
 ```csharp
-public static int RegisterWeaponIcon(Color[] pixels, int width, int height);   // 36x36
-public static int RegisterPassiveIcon(Color[] pixels, int width, int height);  // 32x32
+public static int RegisterWeaponIcon(Color[] pixels);                             // 36x36
+public static int RegisterWeaponIcon(Color[] pixels, int width, int height);
+public static int RegisterPassiveIcon(Color[] pixels);                            // 32x32
+public static int RegisterPassiveIcon(Color[] pixels, int width, int height);
 ```
 
-Returns the value to use for `SpriteIndex`, or `-1` when the icon is rejected: `pixels` is null, `width` or
-`height` differs from the cell (36 for weapons, 32 for passives), `pixels` holds fewer than `width * height`
-entries, or the atlas was already built.
+The one-argument overloads use the atlas cell size, 36x36 for weapons and 32x32 for passives. The overloads
+with `width` and `height` accept an explicit size but reject anything other than that cell. All forms return
+the value to use for `SpriteIndex`, or `-1` when the icon is rejected: `pixels` is null, the size differs from
+the cell, `pixels` holds fewer than `width * height` entries, or the atlas was already built.
 
 ## Effects
 

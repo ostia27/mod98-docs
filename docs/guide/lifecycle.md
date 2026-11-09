@@ -11,7 +11,7 @@
 | `RegisterSprite`, `RegisterSound` | any time; looked up per `GetSprite` / `GetSound` call |
 | `RegisterWeaponIcon`, `RegisterPassiveIcon` | `Load()` |
 | `ReserveItemId` | `Load()` |
-| `LoadTexture` | `GameReady` event |
+| `LoadTexture` | `Api.WhenGameReady`, or the `GameReady` event |
 | `LoadSound` | `Load()` or later; no `GraphicsDevice` needed |
 | `Player`, `IsRoundRunning`, `Health`, `MaxHealth`, `Currency` | any time; `Player` is null only during `Load()`, `IsRoundRunning` detects a run |
 | `Heal`, `Damage` | any time after the player exists; no round check |
@@ -35,10 +35,14 @@ built, so `Register*Injection` and `RegisterChanceEffect` run in `Load()`.
 `LoadTexture` needs a `GraphicsDevice`, which does not exist during `Load()`:
 
 ```csharp
-Api.Events.GameReady += () =>
+Api.WhenGameReady(() =>
 {
     var icon = Api.LoadTexture("assets/icon.png");
-};
+});
 ```
+
+`WhenGameReady` runs the callback immediately when `GameReady` has already fired and otherwise subscribes
+once; an exception from the callback is logged. A raw `GameReady` handler subscribed after the first frame
+never runs.
 
 Everything runs on the game thread. Do not block in a handler.

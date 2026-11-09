@@ -69,9 +69,12 @@ through the same fades, pause and volume controls as vanilla music.
 
 ## Starting the zone
 
-The vanilla zone-select menu walks `Enum.GetValues(typeof(ZoneManager.ZoneIDs))`, so a mod zone is not listed
-and `ZoneData.Available()` returns `false` for it. `zone.ZoneID` is the `ZoneManager.ZoneIDs` value the call
-assigned, counted from 100 up; start the zone through the game's own entry point:
+A registered zone appears in Game Setup's Zone Selection next to the vanilla zones. Mod98 adds the button
+itself, after the vanilla ones, and draws it with the 32x32 icon of `ArtZone`. `ZoneData.Available()` stays
+`false` for a mod zone: the game's menu is not its only caller, and `GameManager.Initialize` takes the last
+available zone as `currentZone`, so a mod zone claiming `true` would become the zone the game starts in.
+`zone.ZoneID` is the `ZoneManager.ZoneIDs` value the call assigned, counted from 100 up. To start the zone
+without the menu:
 
 ```csharp
 private static void Start(ZoneDefinition zone)
@@ -95,7 +98,7 @@ can be chosen per zone with `RegisterRoom`; see [Rooms](rooms).
 
 - Custom room layouts. Rooms are built inside `RoomData.GenerateRoom` from `GameObject` and behaviour
   internals, with no builder abstraction to hook, so only the room *types* can be chosen.
-- Zone icons and zone-list entries.
+- Custom zone icons: the button and the zone preview header reuse the cell of `ArtZone` in `Spr_UI_ZoneIcons`.
 - Zone-specific achievements and backgrounds beyond those of `ArtZone`.
 - Custom MIDI remixes: a custom track replaces both the normal and the MIDI variant.
 - `ZoneManager.ZoneIDs` stays a compile-time enum, so `Enum.IsDefined` is `false` for `zone.ZoneID`.
