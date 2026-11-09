@@ -155,6 +155,17 @@ the start.
 }
 ```
 
+To start with a custom weapon from another mod, name its type, numeric id or `Title`:
+
+```json
+{
+  "title": "Test Cursor",
+  "description": "Starts with TestWeapon.",
+  "icon": "cursors/pixel.png",
+  "startingWeapon": "TestWeapon"
+}
+```
+
 | Key | Default | Contents |
 | --- | --- | --- |
 | `title` | none | Menu name; required, unique, and used as the cursor file name. |
@@ -164,17 +175,23 @@ the start.
 | `maxHealth` | 100 | Starting maximum health. |
 | `reach` | 30 | Starting `reach` stat. |
 | `armor` | 0 | Starting `armor` stat. |
-| `startingWeapon` | `CDLauncher` | Vanilla `ItemIDs` member name. |
+| `startingWeapon` | `CDLauncher` | Vanilla `ItemIDs` name, weapon type name, numeric registered id, or weapon `Title`. |
 
 Only these three `PlayerStats` fields are read from the pack; the other fields stay at 0. A cursor registered
 from C# can set any of them.
 
 A pack cursor goes through `Api.RegisterCursor`, so the rules of [Cursors](./cursors) apply: at most three mod
 cursors in total across all packs and plugins, a title that no other cursor uses and that the game does not
-reserve, no characters that are invalid in a file name, and a vanilla `ItemIDs` starting weapon. A
-`startingWeapon` that does not parse falls back to `CDLauncher` without an error; a numeric value that names no
-vanilla item is rejected. Custom cursors get no golden cursor bonus and no purchase price, and the title also
-names the `.cur` file Mod98 writes under `Content/Sprites/Cursors`, which stays behind when the pack is removed.
+reserve, no characters that are invalid in a file name, and a starting weapon that is either vanilla or a
+registered custom weapon.
+
+`startingWeapon` is resolved as a vanilla `ItemIDs` name first, then through `Api.TryGetWeaponItemId`: a
+weapon type name (`TestWeapon`), a numeric registered item id, or the weapon `Title`, ignoring case. If
+nothing resolves, Mod98 logs a warning and falls back to `CDLauncher`; the cursor is not rejected for that
+reason. The weapon has to be registered before the pack loads: `Mod98.Packs` creates pack cursors in `Load()`,
+so a plugin that loads after it is not seen. Custom cursors get no golden cursor bonus and no purchase price,
+and the title also names the `.cur` file Mod98 writes under `Content/Sprites/Cursors`, which stays behind when
+the pack is removed.
 
 ## Paths and extensions
 
@@ -217,6 +234,8 @@ still counted and skipped on `GameReady`. Messages from the loader start with `p
   and the reason: `empty file path`, `path escapes the pack folder`, `expected .png`, `file not found` or
   `icon must be 32x32`.
 - `packs: 'id' sprite <SpriteID> <- <file>` confirms each replaced sprite.
+- `packs: 'id' cursor 'Title': startingWeapon '...' is neither a vanilla ItemIDs value nor a registered weapon,
+  using CDLauncher` means the value did not resolve and the cursor was created with the default weapon.
 - Rejections from Mod98 itself have no pack prefix: `RegisterCursor: at most 3 mod cursors are supported`,
   `RegisterCursor: Title '...' is reserved by the game`, `RegisterZoneMusic: zone '...' is not a registered
   zone or a vanilla ZoneIDs name`.
@@ -231,6 +250,8 @@ still counted and skipped on `GameReady`. Messages from the loader start with `p
   typo produces no error, only an unused texture.
 - A cursor is missing from the menu: three mod cursors are already registered, the title collides, or
   `RegisterCursor` logged a reason.
+- A cursor starts with the CD launcher instead of the custom weapon: the `startingWeapon` warning names the
+  value; check that the plugin registering that weapon loads before `Mod98.Packs`.
 - Music does not play: the zone name must be a vanilla `ZoneIDs` name or a zone registered before the pack
   loaded; the `RegisterZoneMusic` line names the rejected id.
 - The manifest is ignored silently: `pack.json` must sit in the pack folder itself, not one level deeper.

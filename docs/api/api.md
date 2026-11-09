@@ -80,6 +80,7 @@ public static bool RegisterItemDrop(Type itemDropType);
 public static bool RegisterItemDrop<T>() where T : ItemDrop, new();
 public static int ReserveItemId();                 // owner resolved from the call stack
 public static int ReserveItemId(Assembly owner);
+public static bool TryGetWeaponItemId(string name, out ItemIDs id);
 ```
 
 `Register*` returns `false` when the type is null, is not derived from the matching base class, or is already
@@ -91,6 +92,11 @@ parameterless constructor at compile time and delegate to the `Type` overload.
 ```csharp
 public override ItemIDs ItemID => (ItemIDs)MyPlugin.ItemId;
 ```
+
+`TryGetWeaponItemId` resolves a weapon registered through `RegisterWeapon`. It tries the type name
+(`TestWeapon`, not `MyMod.TestWeapon`), then a numeric registered item id, then the weapon's `Title`, ignoring
+case. It never throws: `false` means no registered weapon matches and `id` is `default`. Only weapons whose
+item id could be read at registration take part. Use it to start a cursor with a custom weapon.
 
 ## Zones
 
@@ -149,7 +155,7 @@ public sealed class CursorDefinition
     public string Title { get; set; } = "";
     public string BonusDescription { get; set; } = "";
     public PlayerStats Stats { get; set; } = null!;      // required
-    public ItemIDs StartingWeapon { get; set; } = ItemIDs.CDLauncher;
+    public ItemIDs StartingWeapon { get; set; } = ItemIDs.CDLauncher;  // vanilla or registered custom
     public Color[]? Pixels { get; set; }                 // 32x32, required
     public int OriginX { get; set; } = 10;
     public int OriginY { get; set; } = 6;
@@ -160,7 +166,8 @@ public sealed class CursorDefinition
 `RegisterCursor` adds the cursor to `CursorManager.allCursorData` and to the run setup menu. It assigns a
 `CursorManager.CursorType` value from 100 up, pushes the 32x32 icon into `Spr_UI_CursorIcons`, and makes
 `CursorData.Available()` and `Purchased()` return `true` for it. `StartingWeapon` defaults to
-`ItemIDs.CDLauncher`; the hotspot defaults to (10, 6).
+`ItemIDs.CDLauncher`; it accepts a vanilla `ItemIDs` value or the item id of a weapon registered with
+`RegisterWeapon` (use `TryGetWeaponItemId` to resolve one by name). The hotspot defaults to (10, 6).
 
 It returns `false` and logs one of these reasons:
 
@@ -177,8 +184,14 @@ It returns `false` and logs one of these reasons:
   registered`).
 - `Stats` is null (`Stats is null`).
 - `Pixels` is null or does not hold exactly 32x32 pixels (`Pixels is null`, `... pixels given, 32x32 expected`).
-- `StartingWeapon` is not a vanilla `ItemIDs` value (`StartingWeapon '...' is not a vanilla ItemIDs value`).
+- `StartingWeapon` is neither a vanilla `ItemIDs` value nor a registered custom weapon
+  (`StartingWeapon '...' is neither a vanilla ItemIDs value nor a registered custom weapon`).
 - The cursor atlas was already built (`cursor atlas was already built, register cursors during Load()`).
+
+`Mod98.Packs` builds pack cursors through the same call: a manifest `startingWeapon` may also name a weapon
+type, a numeric registered id or `Title`, resolved through `TryGetWeaponItemId`, and an unresolved value warns
+and falls back to `CDLauncher` instead of rejecting the cursor for that reason. See
+[Packs](../guide/packs#cursors).
 
 See [Cursors](../guide/cursors).
 
@@ -311,7 +324,8 @@ for images that are already premultiplied.
 
 Both calls return `null` and log instead of throwing. `CreateTexture` also rejects a null array, a width or
 height below 1, or fewer than `width * height` colors. `Mod98.Packs` uses the two calls for pack sprites and
-cursor icons; see [Packs](../guide/packs).
+cursor icons, and resolves a pack cursor's `startingWeapon` through `TryGetWeaponItemId`; see
+[Packs](../guide/packs#cursors).
 
 ## Icons
 
