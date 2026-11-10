@@ -17,9 +17,17 @@ bundles its own copy of `Mod98.dll` fails as well: two copies of one assembly br
 
 ## An icon is missing or garbage
 
-Check the log. `RegisterWeaponIcon` and `RegisterPassiveIcon` return `-1` and log the reason when `pixels` is
-null, `width` or `height` differs from the cell (36x36 for weapons, 32x32 for passives), `pixels` holds fewer
-than `width * height` entries, or the atlas was already built. That last case prints
+Check the log. `RegisterWeapon` and `RegisterPassive` return `false` when the `Texture` file is missing,
+unreadable or not 36x36 (weapons) or 32x32 (passives); the log names the type and the path. Paths resolve
+next to the DLL, so a mod that shipped its assets in another folder finds no file.
+
+`ModProjectile` falls back to the 36x36 cursor sprite and logs an error when its texture cannot be loaded.
+`ModItemDrop` falls back to the 48x48 vanilla item cell and logs a warning; a missing drop texture is only
+information.
+
+The manual calls behave as before: `RegisterWeaponIcon` and `RegisterPassiveIcon` return `-1` and log the
+reason when `pixels` is null, `width` or `height` differs from the cell, `pixels` holds fewer than
+`width * height` entries, or the atlas was already built. That last case prints
 `register icons during Load()`.
 
 ## Where is the API documentation?

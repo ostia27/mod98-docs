@@ -4,13 +4,15 @@
 | --- | --- |
 | `RegisterWeapon`, `RegisterPassive`, `RegisterItemDrop` | `Load()` |
 | `RegisterEnemy` | `Load()` |
+| `RegisterCursor` | `Load()` |
 | `RegisterZone` | `Load()`, after the `RegisterEnemy` calls its `EnemyTypes` lists |
 | `RegisterRoom` | `Load()`, after the zone it names |
 | `RegisterWave` | `Load()` |
 | `Register*Injection`, `RegisterChanceEffect` | `Load()` |
 | `RegisterSprite`, `RegisterSound` | any time; looked up per `GetSprite` / `GetSound` call |
-| `RegisterWeaponIcon`, `RegisterPassiveIcon` | `Load()` |
-| `ReserveItemId` | `Load()` |
+| `RegisterSound(path)` | `Load()` or later; no `GraphicsDevice` needed |
+| `RegisterWeaponIcon`, `RegisterPassiveIcon` | `Load()`, for types derived directly from `Weapon` / `PassiveItem` |
+| `ReserveItemId` | `Load()`, for types derived directly from `Weapon` / `PassiveItem` |
 | `LoadTexture` | `Api.WhenGameReady`, or the `GameReady` event |
 | `LoadSound` | `Load()` or later; no `GraphicsDevice` needed |
 | `Player`, `IsRoundRunning`, `Health`, `MaxHealth`, `Currency` | any time; `Player` is null only during `Load()`, `IsRoundRunning` detects a run |
@@ -19,12 +21,14 @@
 | `DataDirectory` | any time |
 
 Register an enemy before the zone that lists it: `RegisterZone` drops `EnemyTypes` values it cannot resolve
-and rejects the zone when none are left. Register an enemy with `Pixels` during `Load()`: once the monster
-atlas is built, that registration returns `false` and logs why. An enemy without `Pixels` can be registered
-later.
+and rejects the zone when none are left. Register an enemy with `Pixels` or `Texture` during `Load()`: once
+the monster atlas is built, that registration returns `false` and logs why. An enemy without a sprite can
+be registered later.
 
-Icons are collected until the game loads the icon atlas, then applied once. A registration after that
-returns `-1` and writes an error to the log.
+A `ModWeapon`, `ModPassive` or `ModItemDrop` registers its icon as part of `Register*`, during `Load()`.
+Icons for types derived directly from `Weapon` or `PassiveItem` are collected until the game loads the icon
+atlas, then applied once. `RegisterWeaponIcon` and `RegisterPassiveIcon` return `-1` after that and write
+an error to the log.
 
 `RegisterWave` and `RegisterRoom` resolve `ZoneId` when they run, so register the zone first. `RegisterRoom`
 reads the pool on every floor generation, so a room registered mid-run only affects the next floor.

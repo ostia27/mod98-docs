@@ -20,9 +20,18 @@ export default defineConfig({
           ],
         },
         {
-          text: 'Modding',
+          text: 'Items',
           items: [
             { text: 'Content', link: '/guide/content' },
+            { text: 'Weapons', link: '/guide/weapons' },
+            { text: 'Projectiles', link: '/guide/projectiles' },
+            { text: 'Passives', link: '/guide/passives' },
+            { text: 'Item drops', link: '/guide/item-drops' },
+          ],
+        },
+        {
+          text: 'Modding',
+          items: [
             { text: 'Zones', link: '/guide/zones' },
             { text: 'Rooms', link: '/guide/rooms' },
             { text: 'Enemies', link: '/guide/enemies' },
@@ -31,6 +40,11 @@ export default defineConfig({
             { text: 'Packs', link: '/guide/packs' },
             { text: 'Assets', link: '/guide/assets' },
             { text: 'Effects', link: '/guide/effects' },
+          ],
+        },
+        {
+          text: 'Runtime',
+          items: [
             { text: 'Run state', link: '/guide/run-state' },
             { text: 'Events', link: '/guide/events' },
           ],

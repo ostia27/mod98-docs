@@ -78,25 +78,140 @@ public static bool RegisterPassive(Type passiveType);
 public static bool RegisterPassive<T>() where T : PassiveItem, new();
 public static bool RegisterItemDrop(Type itemDropType);
 public static bool RegisterItemDrop<T>() where T : ItemDrop, new();
-public static int ReserveItemId();                 // owner resolved from the call stack
-public static int ReserveItemId(Assembly owner);
-public static bool TryGetWeaponItemId(string name, out ItemIDs id);
 ```
 
-`Register*` returns `false` when the type is null, is not derived from the matching base class, or is already
-registered. The log names the type and the reason. The generic overloads enforce the base class and the public
-parameterless constructor at compile time and delegate to the `Type` overload.
+`Register*` returns `false` when the type is null, is not derived from the matching base class, has no
+public parameterless constructor, or is already registered. The log names the type and the reason. The
+generic overloads enforce the base class and the constructor at compile time and delegate to the `Type`
+overload. The `Type` overloads, `ReserveItemId` and the manual icon calls remain compatible for mods
+written before the `Mod*` base classes.
 
-`ReserveItemId` hands out ids from 9000 upward and remembers the owner. Cast the result into `ItemID`:
+A type derived from `ModWeapon`, `ModPassive` or `ModItemDrop` takes a separate path: the icon and the
+automatic item id are registered first, then the type goes through the normal registration. A failure in
+the icon step leaves the type unregistered. See [Weapons](../guide/weapons), [Passives](../guide/passives)
+and [Item drops](../guide/item-drops).
+
+### Weapons
+
+`ModWeapon` derives from `Weapon`. The mod supplies `Title`, `UseWeapon` and `Texture`; the base class
+provides the rest.
+
+```csharp
+public virtual string LoreTitle { get; }           // defaults to Title
+public virtual string Lore { get; }                // empty: no Library entry
+public virtual string LevelUpDescription { get; }  // empty: base implementation
+public virtual string AdditionalNotes { get; }     // empty: base implementation
+public virtual string Texture { get; }             // 36x36 icon
+protected void PlaySound(string path, float volume = 1f, float pitch = 0f, float pan = 0f);
+protected void PlayCustomSound(string path, float volume = 1f, float pitch = 0f, float pan = 0f);
+```
+
+`ItemID` and `SpriteIndex` are sealed; `RegisterWeapon` assigns both. `BaseDescription` defaults to `""`,
+`Rarity` to `1f`, `Obtained()` to `true`, `EvolutionRequirements` to an empty array, `EvolvedTitle` to
+`Title + "+"` and `EvolvedDescription` to `BaseDescription`. A subclass can override those, except the two
+sealed members.
+
+Registration creates one instance to read `Texture`, `LoreTitle` and `Lore`, appends the 36x36 image to
+`Spr_UI_WeaponIcons` and derives the item id from the assembly and type name. `Texture` is relative to the
+mod DLL, `.png` is appended when missing, and a missing, unreadable or wrongly sized file returns `false`.
+The constructor must be public and parameterless.
+
+`Lore` is added to the Library as an unlocked entry when it is not empty; `LoreTitle` is the heading. The
+entry is re-added whenever the game rebuilds the Library. `LevelUpDescription` replaces the level-up card
+text and `AdditionalNotes` is appended to the detailed description; an empty value keeps the base
+implementation.
+
+`PlayCustomSound` reads a WAV file relative to the DLL, `.wav` appended, registers a custom `SoundID` on
+the first call and caches it per assembly and path. Later calls reuse the id. Volume is clamped to 0..1,
+pitch and pan to -1..1. A missing file is logged once and the call returns without playing. `PlaySound` is
+the same method under its original name.
+
+### Projectiles
+
+`ModProjectile` derives from `Projectile` and builds its sprite from a texture strip.
+
+```csharp
+public virtual string Texture { get; }   // default: <namespace with slashes>/<class name>.png
+protected virtual int FrameWidth => 32;
+protected virtual int FrameHeight => 32;
+protected virtual int FrameCount => 1;
+protected virtual int FramesPerSecond => 8;
+```
+
+The texture is loaded and cached on the first spawn of the concrete type, so registration and `Load()` do
+not read it. Frames are laid out left to right, each `FrameWidth` x `FrameHeight`, and played at
+`FramesPerSecond`. The origin is the frame centre and the render layer is
+`Projectile.ProjectileRenderLayer`.
+
+A missing or unreadable file, or a non-positive frame size or count, logs an error and uses the 36x36
+`Spr_Weapon_Cursor` sprite with one frame. There is no registration call and no item id; a weapon creates
+the projectile with `GetOrCreateProjectile<T>()`.
+
+### Passives
+
+`ModPassive` derives from `PassiveItem`.
+
+```csharp
+public virtual string Texture { get; }   // 32x32
+```
+
+`ItemID` and `SpriteIndex` are sealed and assigned by `RegisterPassive`. Defaults: `Description` `""`,
+`BaseMaxLevel` `1`, `Rarity` `1f`, `Obtained()` `true`, `IncreaseAmount` `1f`, `IsPercentIncrease` `false`.
+`GetMaxLevel()` adds the Dusty Plant harvests to `BaseMaxLevel`.
+
+`Title` and `GetTargetStat` stay abstract. `GetTargetStat` returns a `ref float` to the field changed on
+every level; `IncreaseAmount` is added as an absolute value, or as `GetTargetStat() * IncreaseAmount` when
+`IsPercentIncrease` is true.
+
+Registration creates one instance to read `Texture` and check `Title`, then appends the 32x32 image to
+`Spr_UI_PassiveIcons` and assigns the item id. A missing, unreadable or wrongly sized texture returns
+`false`. An empty `Title` logs a warning; unique titles are required because Discovery keys entries by
+title.
+
+### Item drops
+
+`ModItemDrop` derives from `ItemDrop`.
+
+```csharp
+public virtual string Texture { get; }   // optional 32x32
+```
+
+`ItemDropType`, `spriteID` and `SpriteRect` are sealed and assigned by `RegisterItemDrop`. A usable 32x32
+texture is appended to `Spr_UI_PassiveIcons`, so `spriteID` is `Spr_UI_PassiveIcons` and `SpriteRect` is
+its 32x32 cell. Without a usable texture the pair falls back to `Spr_Common_Items` and `(0, 0, 48, 48)`.
+A missing or broken texture never rejects the drop; a duplicate type or a missing item id does.
+
+The pair feeds the Discovery entry only. The game's `ItemDropFactory` creates sprites for vanilla types,
+so the mod spawns its own object and sprite. `ItemTitle` and `ItemDescription` default to `""`; a unique
+`ItemTitle` is required for the same Discovery reason. `OnAcquire` is empty by default and runs when the
+drop reaches the cursor.
+
+### Item ids
+
+`ModWeapon`, `ModPassive` and `ModItemDrop` receive an id at registration. It is a hash of the assembly
+name and the full type name, mapped into 10000 through 1,000,000, with forward probing when the value is
+taken. Names decide the value, not load order, so it stays stable across sessions. Weapons, passives and
+drops share one id space, and vanilla values and ids from `ReserveItemId` are skipped.
+
+The older path is still supported and marked compatible:
+
+```csharp
+public static int ReserveItemId();                 // owner resolved from the call stack
+public static int ReserveItemId(Assembly owner);
+```
+
+A type derived directly from `Weapon`, `PassiveItem` or `ItemDrop` supplies its own `ItemID` and
+`SpriteIndex`. `ReserveItemId` hands out ids from 9000 upward and remembers the owner; cast the result into
+`ItemID`:
 
 ```csharp
 public override ItemIDs ItemID => (ItemIDs)MyPlugin.ItemId;
 ```
 
-`TryGetWeaponItemId` resolves a weapon registered through `RegisterWeapon`. It tries the type name
-(`TestWeapon`, not `MyMod.TestWeapon`), then a numeric registered item id, then the weapon's `Title`, ignoring
-case. It never throws: `false` means no registered weapon matches and `id` is `default`. Only weapons whose
-item id could be read at registration take part. Use it to start a cursor with a custom weapon.
+`TryGetWeaponItemId` resolves a weapon registered through `RegisterWeapon`, including a `ModWeapon`. It
+tries the type name (`TestWeapon`, not `MyMod.TestWeapon`), then a numeric registered item id, then the
+weapon's `Title`, ignoring case. It never throws: `false` means no registered weapon matches and `id` is
+`default`. Use it to start a cursor with a custom weapon.
 
 ## Zones
 
@@ -149,6 +264,7 @@ the MIDI variants all play it. The game keeps its fades, pause, combat switch an
 
 ```csharp
 public static bool RegisterCursor(CursorDefinition cursor);
+public static bool RegisterCursor(Assembly owner, CursorDefinition cursor);
 
 public sealed class CursorDefinition
 {
@@ -156,7 +272,8 @@ public sealed class CursorDefinition
     public string BonusDescription { get; set; } = "";
     public PlayerStats Stats { get; set; } = null!;      // required
     public ItemIDs StartingWeapon { get; set; } = ItemIDs.CDLauncher;  // vanilla or registered custom
-    public Color[]? Pixels { get; set; }                 // 32x32, required
+    public Color[]? Pixels { get; set; }                 // 32x32, or use Texture
+    public string? Texture { get; set; }                 // 32x32 file relative to the mod DLL
     public int OriginX { get; set; } = 10;
     public int OriginY { get; set; } = 6;
     public CursorManager.CursorType CursorType { get; }   // assigned by RegisterCursor, 100 up
@@ -168,6 +285,11 @@ public sealed class CursorDefinition
 `CursorData.Available()` and `Purchased()` return `true` for it. `StartingWeapon` defaults to
 `ItemIDs.CDLauncher`; it accepts a vanilla `ItemIDs` value or the item id of a weapon registered with
 `RegisterWeapon` (use `TryGetWeaponItemId` to resolve one by name). The hotspot defaults to (10, 6).
+
+`Texture` is decoded during registration with `Api.LoadPixels`, so it needs no `GraphicsDevice`; a path
+without an extension gets `.png` appended. The image must be exactly 32x32. `Pixels` remains the alternative
+for generated icons. Set either `Pixels` or `Texture`, not both. The overload taking an `Assembly` is for a
+helper whose cursor code and assets live in another DLL.
 
 It returns `false` and logs one of these reasons:
 
@@ -183,7 +305,10 @@ It returns `false` and logs one of these reasons:
 - Another registered cursor uses the same `Title`, compared without case (`a cursor titled '...' is already
   registered`).
 - `Stats` is null (`Stats is null`).
-- `Pixels` is null or does not hold exactly 32x32 pixels (`Pixels is null`, `... pixels given, 32x32 expected`).
+- `Pixels` and `Texture` are both set (`Pixels and Texture are both set, use one`).
+- `Pixels` is null and `Texture` is empty (`Pixels is null`), `Pixels` does not hold exactly 32x32 values, or
+  the texture cannot be loaded or is not 32x32 (`... pixels given, 32x32 expected`,
+  `texture '...' is WxH, 32x32 expected`).
 - `StartingWeapon` is neither a vanilla `ItemIDs` value nor a registered custom weapon
   (`StartingWeapon '...' is neither a vanilla ItemIDs value nor a registered custom weapon`).
 - The cursor atlas was already built (`cursor atlas was already built, register cursors during Load()`).
@@ -224,6 +349,7 @@ third. See [Rooms](../guide/rooms).
 
 ```csharp
 public static bool RegisterEnemy(EnemyDefinition enemy);
+public static bool RegisterEnemy(Assembly owner, EnemyDefinition enemy);
 
 public sealed class EnemyDefinition
 {
@@ -233,14 +359,29 @@ public sealed class EnemyDefinition
     public Color[]? Pixels { get; set; }
     public int Width { get; set; }
     public int Height { get; set; }
+    public string? Texture { get; set; }
+    public int FrameWidth { get; set; }
+    public int FrameHeight { get; set; }
+    public int FrameCount { get; set; }
     public EnemyTypes EnemyType { get; internal set; }  // assigned by RegisterEnemy, -1 before it
 }
 ```
 
 `RegisterEnemy` assigns an `EnemyTypes` value from 9001 up through `EnemyType` and returns `false` when the
-definition is null, `Id` is empty or already registered, `Stats` or `Behaviors` is null, `Pixels` is null while
-`Width` or `Height` is set, `Pixels` is set but `Width`x`Height` is neither 48x48 nor 192x48, or the monster
-atlas was already built. `Id` is compared case-insensitively; the log names the reason and the enemy.
+definition is null, `Id` is empty or already registered, `Stats` or `Behaviors` is null, `Pixels` and
+`Texture` are both set, `Pixels` is null while `Width` or `Height` is set, the sprite or texture is neither
+48x48 nor 192x48, a frame value contradicts the image, the texture cannot be read, or the monster atlas was
+already built. `Id` is compared case-insensitively; the log names the reason and the enemy.
+
+`Texture` is read relative to the calling mod's assembly during registration, with `.png` appended when the
+path has no extension. A 48x48 image is one frame repeated into all four strip frames; a 192x48 image holds
+four 48x48 frames played left to right. `FrameWidth` and `FrameHeight` default to 48 when 0, and `FrameCount`
+is derived from the image; setting any of them to another value is rejected. The overload taking an
+`Assembly` is for a helper whose code and assets live in another DLL.
+
+`Pixels` remains supported for generated art, with `Width` and `Height` following the same size rules. Use
+`Pixels` or `Texture`, not both. Without a sprite the enemy shows vanilla cell 0 and registration writes a
+warning.
 
 `Behaviors` is called once per spawn and must return new instances. The patches behind the feature are
 `EnemyFactory.GetEnemyStats`, `EnemyFactory.GetEnemyBehaviors` and `Enemy.SetupSprite`; every other
@@ -279,6 +420,9 @@ public static bool TryGetSprite(string assetName, out Texture2D? texture);
 public static bool TryGetSprite(SpriteID id, out Texture2D? texture);
 public static bool RegisterSound(string assetName, SoundEffect sound);
 public static bool RegisterSound(SoundID id, SoundEffect sound);
+public static SoundID RegisterSound(string relativePath);
+public static SoundID RegisterSound(Assembly owner, string relativePath);
+public static SoundID ReserveSoundId();
 public static bool TryGetSound(string assetName, out SoundEffect? sound);
 public static bool TryGetSound(SoundID id, out SoundEffect? sound);
 public static Texture2D? LoadTexture(string relativePath);
@@ -287,14 +431,23 @@ public static SoundEffect? LoadSound(string relativePath);
 public static SoundEffect? LoadSound(Assembly owner, string relativePath);
 ```
 
-`RegisterSprite` / `RegisterSound` replace a vanilla asset. The string overload resolves `assetName` through
-`SpriteID` / `SoundID`, stores the canonical `id.ToString()`, and returns `false` with a log line for an empty
-or unknown name (`not a SpriteID name, check the spelling`), a null texture or sound, or an internal error.
-The typed overloads take the enum member, pass `id.ToString()`, and return `false` for a null asset, an
-undefined enum value, or an internal error. The last registration for a name wins and the log reports the
-conflict.
-`TryGetSprite` and `TryGetSound` return the asset a mod registered under that name and `false` when there is
-none.
+The `bool` `RegisterSprite` / `RegisterSound` calls replace a vanilla asset. The string overload resolves
+`assetName` through `SpriteID` / `SoundID`, stores the canonical `id.ToString()`, and returns `false` with a
+log line for an empty or unknown name (`not a SpriteID name, check the spelling`), a null texture or sound,
+or an internal error. The typed overloads take the enum member, pass `id.ToString()`, and return `false` for
+a null asset, an undefined enum value, or an internal error. The last registration for a name wins and the
+log reports the conflict. These `bool` sound overloads are the original ones and stay compatible.
+
+`RegisterSound(string relativePath)` loads a WAV file next to the calling mod's DLL, reserves a custom
+`SoundID` from 10000 and returns it; `.wav` is appended when the path has no extension. Play it with
+`SoundPlayer.PlaySound(id, volume, pitch, pan)`. A missing file or a failed registration returns
+`(SoundID)(-1)` and logs the reason. Each call reserves a new id, so keep the returned value instead of
+calling the method per shot. The overload taking an `Assembly` is for a helper whose code and assets live in
+another DLL.
+
+`ReserveSoundId` returns an id for an already loaded `SoundEffect`; pass it to
+`RegisterSound(SoundID id, SoundEffect sound)`. `TryGetSound` and `TryGetSprite` return the asset a mod
+registered under a name and `false` when there is none.
 
 `LoadTexture` / `LoadSound` resolve `relativePath` against the calling mod's DLL. `LoadTexture` needs a
 `GraphicsDevice`, so call it from `GameReady`, or through `Api.WhenGameReady` when the call site may run after
@@ -335,6 +488,10 @@ public static int RegisterWeaponIcon(Color[] pixels, int width, int height);
 public static int RegisterPassiveIcon(Color[] pixels);                            // 32x32
 public static int RegisterPassiveIcon(Color[] pixels, int width, int height);
 ```
+
+These are the manual icon calls for a type derived directly from `Weapon` or `PassiveItem`. A `ModWeapon`,
+`ModPassive` or `ModItemDrop` registers its icon from `Texture` during `Register*` and does not call them;
+the overloads stay compatible.
 
 The one-argument overloads use the atlas cell size, 36x36 for weapons and 32x32 for passives. The overloads
 with `width` and `height` accept an explicit size but reject anything other than that cell. All forms return

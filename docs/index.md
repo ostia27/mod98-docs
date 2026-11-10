@@ -14,13 +14,13 @@ hero:
       link: /api/api
 
 features:
-  - title: Content
-    details: Register weapons, passives, item drops and their icons.
+  - title: Weapons and passives
+    details: Subclass ModWeapon or ModPassive and supply a texture; Mod98 assigns the item id and icon slot.
+  - title: Projectiles
+    details: ModProjectile turns a horizontal PNG strip into an animated projectile sprite.
+  - title: Enemies and drops
+    details: An enemy takes a 48x48 or 192x48 texture; an item drop uses the passive icon atlas with a vanilla fallback.
   - title: Assets
     details: Replace sprites and sounds, load PNG and WAV files, or give a zone its own OGG music.
-  - title: Events
-    details: Enemy kills, level ups, wave changes and a per-frame tick, isolated per handler.
-  - title: Cursors
-    details: Register a cursor with its own stats, starting weapon and 32x32 icon.
   - title: Packs
     details: Turn a folder of assets into sprite and sound replacements, zone music and extra cursors, without C#.

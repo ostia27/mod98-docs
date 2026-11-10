@@ -1,7 +1,7 @@
 # Your first mod
 
-A mod is one BepInEx plugin DLL. This page builds a minimal one that registers a weapon. It needs the game
-with Mod98 installed; see [Install](./install).
+A mod is one BepInEx plugin DLL. This page builds a minimal one that registers a weapon on `ModWeapon`.
+It needs the game with Mod98 installed; see [Install](./install).
 
 ## Project file
 
@@ -63,70 +63,75 @@ copied `Mod98.dll` breaks type identity.
 Put this in `MyMod/MyPlugin.cs`:
 
 ```csharp
-using System;
 using BepInEx;
 using BepInEx.NET.Common;
 using DesktopSurvivors.Behaviors.Weapons;
-using DesktopSurvivors98.Shared.Items;
 using Mod98;
 
 [BepInPlugin("me.mymod", "My Mod", "1.0.0")]
 [BepInDependency("mod98")]
 public sealed class MyPlugin : BasePlugin
 {
-    internal static int ItemId;
-
     public override void Load()
     {
-        ItemId = Api.ReserveItemId();
-        if (ItemId < 0)
-        {
-            Log.LogError("no item id");
-            return;
-        }
-
-        Api.RegisterWeapon<MyWeapon>();
-        Api.Events.EnemyKilled += () => Log.LogInfo("kill");
+        if (!Api.RegisterWeapon<TestWeapon>())
+            Log.LogError("TestWeapon was not registered");
     }
 }
 
-public sealed class MyWeapon : Weapon
+public sealed class TestWeapon : ModWeapon
 {
-    public MyWeapon() : base(new WeaponStats
+    public TestWeapon() : base(new WeaponStats
     {
         BaseMaxLevel = 3,
         BaseDamage = 1f,
-        Speed = 100f,
+        Speed = 400f,
         Cooldown = 1f,
-        HitboxDelay = 0f,
-        CritMulti = 2f,
         Area = 1f,
         Amount = 1f,
-        Pierce = 0,
-        SecondaryProjectileDelay = 0f,
-        Knockback = 0f,
-        CritChance = 0f,
+        CritMulti = 2f,
     })
     {
     }
 
-    public override ItemIDs ItemID => (ItemIDs)MyPlugin.ItemId;
-    public override string Title => "My Weapon";
-    public override string BaseDescription => "My first weapon.";
-    public override float Rarity => 1f;
-    public override int SpriteIndex => 3;   // vanilla icon cell; replace with RegisterWeaponIcon's result
-    public override EvolutionRequirement[] EvolutionRequirements => Array.Empty<EvolutionRequirement>();
-    public override string EvolvedTitle => "My Weapon+";
-    public override string EvolvedDescription => "Not implemented.";
-    public override bool Obtained() => true;
-    public override void UseWeapon() { }
+    public override string Title => "Test Weapon";
+
+    public override string Texture => "assets/weapon";
+
+    public override void UseWeapon()
+    {
+        PlayCustomSound("assets/fire", 0.8f);
+    }
 }
 ```
 
-A content type must be `public`, non-abstract, and have a public parameterless constructor: the game creates
-items with `Activator.CreateInstance`. Registration checks the base class and the constructor and returns
-`false` with a log line when either is wrong. `UseWeapon` is empty here, so the weapon registers and can be
-acquired but does nothing yet; add its attack there.
+`ModWeapon` supplies the `ItemID` and `SpriteIndex` overrides, so the weapon does not call `ReserveItemId`,
+`RegisterWeaponIcon` or hand-write an icon slot. Registration instantiates `TestWeapon` once to read
+`Texture` and `Lore`, appends the 36x36 icon to the weapon atlas and assigns an item id derived from the
+assembly and type name.
+
+`Title` and `UseWeapon` are still required: the first is the item name, the second runs once per shot.
+`Texture` is the path of a 36x36 PNG relative to the DLL, without the extension. A missing file or a
+different size rejects the registration, and the log names the type and the file.
+
+The type must be `public`, non-abstract and have a public parameterless constructor. An empty `UseWeapon`
+registers a weapon that can be acquired and does nothing; add the attack there. That is also where the
+sound call belongs: the first shot loads `assets/fire.wav` and registers it, later shots reuse the cached
+sound id. A missing WAV file is logged once and does not stop the shot.
+
+## Files
+
+```
+MyMod/
+  MyMod.csproj
+  MyPlugin.cs
+  assets/
+    weapon.png      36x36
+    fire.wav
+```
+
+Asset paths resolve next to the DLL, so the `assets` folder has to be copied with the plugin. When several
+mods ship assets, give each one its own folder name, for example `MyModAssets/weapon.png`.
 
 ## Build and install
 
@@ -136,9 +141,15 @@ From `MyMod/`:
 dotnet build -c Release
 ```
 
-The DLL lands in `MyMod/bin/Release/net6.0/MyMod.dll`. Copy only that file into `BepInEx/plugins/`, next to
-`Mod98.dll`, and start the game. The log shows `Loading [My Mod 1.0.0]` and
-`weapon registered: MyMod.MyWeapon`.
+The DLL lands in `MyMod/bin/Release/net6.0/MyMod.dll`. Copy that file and the `assets` folder into
+`BepInEx/plugins/`, next to `Mod98.dll`, and start the game. The log shows `Loading [My Mod 1.0.0]` and
+`weapon registered: MyMod.TestWeapon`.
 
-The `mod98-testmod` repository is a complete working example: a weapon with its own icon, a passive, a
-reserved item id, zone music and event handlers.
+The `mod98-testmod` repository is a working example built on the same base classes: a `ModWeapon`, a
+`ModProjectile` and a cursor.
+
+## Next
+
+- [Weapons](./weapons): sounds, lore, level-up text and asset rules.
+- [Projectiles](./projectiles): fire a projectile with an animated texture.
+- [Content](./content): how item ids and icon slots are assigned.
