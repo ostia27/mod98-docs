@@ -1,32 +1,32 @@
 # Install
 
-Mod98 is a BepInEx 6 pack: it adds `BepInEx/` and `BepInEx.NET.CoreCLR.dll` to the game and replaces two game
-files. It is distributed as `Mod98-0.10.0.zip`; this site does not host the archive. Build it from the `mod98`
-source tree unless you already have the zip; from its root:
+Mod98 ships as a BepInEx 6 pack (`Mod98-0.10.0.zip`) with an in-place installer that patches `STARTUP_HOOKS` in `Desktop Survivors 98.runtimeconfig.json`. It never modifies `Desktop Survivors 98.deps.json` or bundles game files.
+
+If you do not already have the zip, build it from the `mod98` repo:
 
 ```bash
 dotnet build src/Mod98/Mod98.csproj -c Release
 python pack/build.py
 ```
 
-`pack/build.py` writes `dist/Mod98-0.10.0.zip`. It uses the game folder passed as its first argument, the
-`DS98_GAME_DIR` variable, or the default Steam path, and stops with an error when it cannot find that folder.
-If you already have `Mod98-0.10.0.zip`, skip the build.
+`pack/build.py` writes `dist/Mod98-0.10.0.zip`.
+
+## Setup
 
 1. Close the game.
-2. Extract `Mod98-0.10.0.zip` into the game folder, next to `DS98.exe`:
-   `...\Steam\steamapps\common\Desktop Survivors 98\`
-3. Accept the file replacement. The pack replaces two game files: `Desktop Survivors 98.deps.json` and
-   `Desktop Survivors 98.runtimeconfig.json`. Besides those, the archive holds `BepInEx/`,
-   `BepInEx.NET.CoreCLR.dll`, `BepInEx.NET.CoreCLR.xml` and `README.md`.
-4. Start the game from Steam.
+2. Extract `Mod98-0.10.0.zip` into the game folder next to `DS98.exe` (`...\Steam\steamapps\common\Desktop Survivors 98\`).
+3. Run the installer:
+   - **Windows:** run `install.bat`.
+   - **Linux / Steam Deck (Proton):** run `./install.sh` (requires `python3`).
 
-Check `BepInEx/LogOutput.log`: it must contain `BepInEx 6.0.0-be.697` and `Loading [Mod98 0.10.0]`.
+   The installer backs up `Desktop Survivors 98.runtimeconfig.json` to `Desktop Survivors 98.runtimeconfig.json.mod98.bak` and points `STARTUP_HOOKS` at `BepInEx\core\BepInEx.NET.CoreCLR.dll` (using a Proton `Z:\...` path on Linux).
+4. **Linux Console Mode (`DS98_OpenGL.exe`):** `DS98_OpenGL.exe` is a single-file bundle that ignores external `runtimeconfig.json` files. Copy the `DOTNET_STARTUP_HOOKS="Z:\..." %command%` line printed by `install.sh` into the game's Steam Launch Options.
+5. Start the game from Steam.
 
-Mods go to `BepInEx/plugins/`. A mod is a `.dll`, optionally with a folder next to it.
+Check `BepInEx/LogOutput.log` for `BepInEx 6.0.0-be.697` and `Loading [Mod98 0.10.0]`.
+
+Put mods in `BepInEx/plugins/` (a `.dll`, plus any asset folder it expects next to it).
 
 ## Uninstall
 
-Delete `BepInEx/`, `BepInEx.NET.CoreCLR.dll` and `BepInEx.NET.CoreCLR.xml` from the game folder. Then in
-Steam open *Properties*, go to *Installed files* and run *Verify integrity of game files*. Steam restores the
-two replaced game files.
+Run `uninstall.bat` on Windows or `./install.sh --uninstall` on Linux to restore `Desktop Survivors 98.runtimeconfig.json` from its backup. Then delete `BepInEx/`, `install.bat`, `uninstall.bat`, `install.ps1`, `install.sh`, and `README.md` from the game folder, and clear Steam Launch Options if you added `DOTNET_STARTUP_HOOKS`.
