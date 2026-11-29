@@ -4,7 +4,7 @@ layout: home
 hero:
   name: Mod98
   text: Modding API for Desktop Survivors 98
-  tagline: A BepInEx 6 plugin that exposes Mod98.Api to mods.
+  tagline: BepInEx 6 plugin and modding API for Desktop Survivors 98.
   actions:
     - theme: brand
       text: Get started
@@ -15,12 +15,12 @@ hero:
 
 features:
   - title: Weapons and passives
-    details: Subclass ModWeapon or ModPassive and supply a texture; Mod98 assigns the item id and icon slot.
+    details: Subclass ModWeapon or ModPassive with a texture. Mod98 handles item ids and atlas slots.
   - title: Projectiles
-    details: ModProjectile turns a horizontal PNG strip into an animated projectile sprite.
+    details: Subclass ModProjectile to animate a horizontal PNG strip from the game's projectile pool.
   - title: Enemies and drops
-    details: An enemy takes a 48x48 or 192x48 texture; an item drop uses the passive icon atlas with a vanilla fallback.
+    details: Register custom enemies with 48x48 or 192x48 sprites and item drops with automatic Discovery entries.
   - title: Assets
-    details: Replace sprites and sounds, load PNG and WAV files, or give a zone its own OGG music.
+    details: Override vanilla sprites and sounds, load PNG and WAV files, or assign OGG tracks per zone.
   - title: Packs
-    details: Turn a folder of assets into sprite and sound replacements, zone music and extra cursors, without C#.
+    details: Swap sprites, sounds, zone music, and add cursors with a pack.json file and no C#.

@@ -10,25 +10,17 @@ int gold = Api.Currency;
 Api.AddCurrency(250);
 ```
 
-The getters read `GameManager` and return `0` only before the game creates the player, during `Load()`.
-After that they report live values in the menu as well; `IsRoundRunning` is the check for an active run.
+`Health` and `MaxHealth` return `0` during `Load()` before the player exists, then report live values (including in menus). Check `Api.IsRoundRunning` before modifying run state. Use `Api.TryGetState(out GameState state)` to read `Player`, `RoundRunning`, `Health`, `MaxHealth`, and `Currency` in one call.
 
-`Heal` and `Damage` call `GameManager.AddHealth` and `GameManager.LoseHealth`, so the game's own rules apply:
-healing does nothing at full health and clamps the total to the maximum, damage runs the death handling, and
-both fire `Api.Events.HealthChanged` when the value changes. The game flips a negative amount to a positive
-one, so `Heal(-5f)` deals 5 damage and `Damage(-5f)` heals 5, exactly like the game's own methods. While the
-player does not exist yet both write a log line and do nothing; after startup they call the game methods
-without checking `IsRoundRunning`.
+`Heal` and `Damage` call `GameManager.AddHealth` and `GameManager.LoseHealth`, preserving clamping, death handling, and `HealthChanged` notifications. Note that the game negates negative inputs (`Heal(-5f)` deals 5 damage; `Damage(-5f)` heals 5).
 
-`Currency` is rounded to the nearest unit. `AddCurrency` calls `GameManager.AddCurrency`, which also adds to
-the run income and shows the floating text. It ignores `IsRoundRunning`, but it needs the HUD, which is built
-during the startup menu: a call from `Load()` fails and logs:
+`Currency` rounds to the nearest integer. `AddCurrency` updates run income and HUD popups, so call it after the HUD exists (for example inside an event handler, not `Load()`):
 
 ```csharp
 Api.Events.EnemyKilled += () => Api.AddCurrency(1);
 ```
 
-## Files
+## Mod data folder
 
 ```csharp
 string dir = Api.DataDirectory;   // %APPDATA%\Desktop Survivors 98\Modding
@@ -36,6 +28,4 @@ string path = Path.Combine(dir, "MyMod", "settings.json");
 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 ```
 
-The folder is created on first access and lives next to `save.dat`, so it survives game updates. Pick your
-own subfolder and your own file format. `DataDirectory` returns `""` and logs when the folder cannot be
-created.
+Created on first access next to `save.dat`, so it survives game updates. Create your own subfolder inside it. Returns `""` if directory creation fails.

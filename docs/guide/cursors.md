@@ -1,7 +1,6 @@
 # Cursors
 
-A cursor sets the starting stats and weapon of a run. `CursorDefinition` takes the icon from a 32x32
-texture or from a pixel array.
+Register a `CursorDefinition` with `Api.RegisterCursor` during `Load()` to add a selectable cursor to Game Setup.
 
 ```csharp
 using DesktopSurvivors.Behaviors.Player;
@@ -21,52 +20,34 @@ if (!Api.RegisterCursor(cursor))
     Log.LogError("cursor rejected");
 ```
 
-`Texture` is a path relative to the mod DLL, with `.png` appended when the path has no extension. The image
-must be exactly 32x32. It is decoded during registration with `Api.LoadPixels`, which needs no
-`GraphicsDevice`, and pushed into `Spr_UI_CursorIcons`. The `.cur` file the game writes is built from the
-same pixels.
+On success, Mod98 assigns `CursorType` starting at `100`, appends the 32x32 icon to `Spr_UI_CursorIcons`, writes `<Title>.cur` under `Content/Sprites/Cursors`, and marks the cursor available and owned. If the helper lives in another DLL, pass it explicitly with `Api.RegisterCursor(Assembly owner, CursorDefinition cursor)`.
 
-`Pixels` remains available for generated icons. It holds exactly 32x32 `Color` values. Set either `Pixels`
-or `Texture`, not both: a definition with both is rejected.
+## Icon and stats
 
-`Stats` is required. `StartingWeapon` defaults to `ItemIDs.CDLauncher` and also accepts the item id of a
-weapon registered with `Api.RegisterWeapon`:
+- **`Texture`:** path to a **32x32** PNG relative to the mod DLL (`.png` appended if omitted).
+- **`Pixels`:** 32x32 `Color[]` for generated art. Set either `Pixels` or `Texture`, never both.
+- **`OriginX` / `OriginY`:** cursor hotspot in pixels (defaults: `10`, `6`).
+- **`Stats`:** required `PlayerStats` instance.
+- **`StartingWeapon`:** defaults to `ItemIDs.CDLauncher`; accepts any vanilla `ItemIDs` value or an id from a registered custom weapon (register the weapon first):
 
 ```csharp
 if (Api.TryGetWeaponItemId("TestWeapon", out ItemIDs weaponId))
     cursor.StartingWeapon = weaponId;
 ```
 
-The weapon must be registered before `RegisterCursor` runs. A value that is neither vanilla nor a
-registered custom weapon is rejected. `OriginX` and `OriginY` set the hotspot and default to 10 and 6.
+## Validation rules
 
-`RegisterCursor` assigns a `CursorManager.CursorType` value from 100 up, adds the cursor to the run setup
-menu and reports it as available and owned. Call it during `Load()`, before the cursor atlas is built. A
-helper in another DLL calls `Api.RegisterCursor(Assembly owner, CursorDefinition cursor)` so the texture
-resolves next to that DLL.
+`RegisterCursor` returns `false` and logs the reason if:
 
-## Validation
-
-`RegisterCursor` returns `false` and logs one of these reasons:
-
-- Three mod cursors are already registered (`at most 3 mod cursors are supported`); packs and C# plugins
-  share the limit.
-- This `CursorDefinition` was already registered, or its `CursorType` is no longer -1.
-- `Title` is empty.
-- `Title` contains a character Windows rejects in a file name.
-- `Title` is reserved by the game: a `CursorManager.CursorType` member name, `Default`, `Hand`, `SizeNWSE`
-  or `SizeNESW`.
-- Another registered cursor uses the same `Title`, compared without case.
+- Three mod cursors are already registered (shared cap across C# plugins and `Mod98.Packs`).
+- The same `CursorDefinition` instance is registered twice (or `CursorType != -1`).
+- `Title` is empty, duplicates another registered cursor (case-insensitive), contains invalid Windows filename characters, or matches a reserved name (`CursorManager.CursorType` members, `Default`, `Hand`, `SizeNWSE`, `SizeNESW`).
 - `Stats` is null.
-- Both `Pixels` and `Texture` are set.
-- `Pixels` is null and `Texture` is empty, `Pixels` does not hold 32x32 values, or the texture is not
-  32x32.
+- Neither or both of `Pixels` and `Texture` are set, or the image is not 32x32.
 - `StartingWeapon` is neither a vanilla `ItemIDs` value nor a registered custom weapon.
-- The cursor atlas was already built (`register cursors during Load()`).
+- The cursor atlas was already built.
 
 ## Limits
 
-The icon has one frame and one hotspot. Custom cursors get no golden cursor bonuses and no purchase price.
-The custom type is not written to `ownedCursors`, so removing the mod leaves no cursor entry in `save.dat`.
-`Mod98.Packs` builds pack cursors through the same call; a manifest `startingWeapon` may name a weapon type,
-a numeric registered id or a `Title`. See [Packs](./packs#cursors).
+- Single-frame 32x32 icon and single hotspot.
+- No golden cursor bonuses or shop price; custom cursor ids are not saved to `ownedCursors`.

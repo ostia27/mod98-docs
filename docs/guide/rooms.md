@@ -1,7 +1,6 @@
 # Rooms
 
-A room registration adds a type to the pool of a mod zone. The game builds the room graph, the fight rooms
-and the boss room; the pool only decides what the zone's shop and chance rooms become.
+`Api.RegisterRoom` adds weighted room types to a mod zone's shop and chance room pool. Register the zone first so `ZoneId` resolves.
 
 ```csharp
 using System.Collections.Generic;
@@ -30,7 +29,6 @@ public sealed class MyPlugin : BasePlugin
             EnemyTypes = new List<EnemyTypes> { EnemyTypes.Mage_Blue, EnemyTypes.Knight },
         };
 
-        // RegisterZone first: RegisterRoom resolves ZoneId when it runs.
         if (!Api.RegisterZone(zone))
             return;
 
@@ -53,43 +51,22 @@ public sealed class MyPlugin : BasePlugin
 }
 ```
 
-`RegisterRoom` returns `false` and logs the reason when the definition is null, `Id` is empty or already
-registered, `ZoneId` is empty or names no zone registered with `RegisterZone`, `Type` is a room type the
-generator cannot place, or `Weight` is below 1. Room ids are unique across all zones, and `Id` and `ZoneId`
-are compared case-insensitively.
+Room `Id` values are globally unique across all zones (case-insensitive).
 
-## Values the game accepts
+## Accepted values
 
 | Field | Accepted |
 | --- | --- |
-| `Type` | `RoomData.RoomType.Shop` and `RoomData.RoomType.Chance` |
-| `Weight` | 1 or more; weights are relative, so 3 and 1 mean three chances in four for the first one |
-| `ZoneId` | a `ZoneDefinition.Id` already registered with `RegisterZone`; vanilla zones are rejected |
+| `Type` | `RoomData.RoomType.Shop` or `RoomData.RoomType.Chance` |
+| `Weight` | `1` or more (relative weights; `3` and `1` give a 75% / 25% split) |
+| `ZoneId` | A `ZoneDefinition.Id` registered with `RegisterZone` (vanilla zones are rejected) |
 
-## How the pool is used
+## How the pool works
 
-The vanilla generator plans the floor: one start room, `GetFightsOnFloor()` fight rooms, a boss room on the
-first floor and sometimes deeper down, one shop room and, above the first floor, one chance room. When a
-floor of a registered zone is generated, each of those shop and chance rooms gets its type drawn from the
-zone's pool instead. Everything else is unchanged: the same room count, the same fight rooms, the same boss
-character, the same wall, door and furniture art from `ArtZone`.
+After the game generates a floor, each `Shop` and `Chance` room in that mod zone gets reassigned from the zone's registered pool. Start, fight, and boss rooms are never replaced so floor progression and stairs still work. Multiple mods can add entries to the same zone's pool.
 
-- Unregistered zones, including every vanilla zone, are not touched.
-- Fight and boss rooms are never replaced: the stairs appear only after `GetFightsOnFloor()` fight rooms are
-  cleared, so a floor without them cannot be finished.
-- A pool that holds only `Shop` entries turns the zone's chance rooms into shops, because the drawn type
-  replaces the generated one. `Chance` rooms carry no fight and no cost.
-- Several mods may add rooms to the same zone; all of them are pooled.
-- The first room registered for a zone writes a warning to the log: the pool covers the shop and chance rooms
-  only, while fight rooms, boss rooms, furniture and door art stay vanilla.
+## Limits
 
-## Not supported
-
-- Custom furniture, prop layout or room size. `RoomData.GenerateRoom` builds room contents in a switch over
-  the room type, with no builder to hook, so a mod zone's rooms are furnished by the game.
-- Adding rooms beyond the generated count, or removing the shop or chance room altogether.
-- `RoomData.RoomType.Fight` and `Boss` are fixed by the generator, and `Choice` is never placed.
-
-## Save data
-
-`save.dat` stores no room data, so the room pool does not affect an existing save.
+- Custom furniture, prop layouts, and room sizes are not supported (`RoomData.GenerateRoom` furnishes rooms from its own switch).
+- Total room count and fight/boss rooms stay fixed; `RoomType.Fight`, `Boss`, and `Choice` are rejected.
+- `save.dat` stores no room data.

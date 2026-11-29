@@ -1,42 +1,33 @@
 # When to call
 
-| Call | Phase |
+| Call | When to call |
 | --- | --- |
 | `RegisterWeapon`, `RegisterPassive`, `RegisterItemDrop` | `Load()` |
 | `RegisterEnemy` | `Load()` |
 | `RegisterCursor` | `Load()` |
-| `RegisterZone` | `Load()`, after the `RegisterEnemy` calls its `EnemyTypes` lists |
-| `RegisterRoom` | `Load()`, after the zone it names |
-| `RegisterWave` | `Load()` |
+| `RegisterZone` | `Load()`, after any custom enemies listed in `EnemyTypes` |
+| `RegisterRoom`, `RegisterWave` | `Load()`, after the zone named by `ZoneId` |
 | `Register*Injection`, `RegisterChanceEffect` | `Load()` |
-| `RegisterSprite`, `RegisterSound` | any time; looked up per `GetSprite` / `GetSound` call |
-| `RegisterSound(path)` | `Load()` or later; no `GraphicsDevice` needed |
-| `RegisterWeaponIcon`, `RegisterPassiveIcon` | `Load()`, for types derived directly from `Weapon` / `PassiveItem` |
-| `ReserveItemId` | `Load()`, for types derived directly from `Weapon` / `PassiveItem` |
-| `LoadTexture` | `Api.WhenGameReady`, or the `GameReady` event |
-| `LoadSound` | `Load()` or later; no `GraphicsDevice` needed |
-| `Player`, `IsRoundRunning`, `Health`, `MaxHealth`, `Currency` | any time; `Player` is null only during `Load()`, `IsRoundRunning` detects a run |
-| `Heal`, `Damage` | any time after the player exists; no round check |
-| `AddCurrency` | after the HUD is built, not in `Load()` |
-| `DataDirectory` | any time |
+| `RegisterSprite`, `RegisterSound` | Any time; resolved on each `GetSprite` / `GetSound` call |
+| `RegisterSound(path)`, `LoadSound` | `Load()` or later (no `GraphicsDevice` needed) |
+| `LoadPixels` | `Load()` or later (no `GraphicsDevice` needed) |
+| `LoadTexture`, `CreateTexture` | `Api.WhenGameReady` or `GameReady` |
+| `RegisterWeaponIcon`, `RegisterPassiveIcon`, `ReserveItemId` | `Load()` (for raw `Weapon` / `PassiveItem` subclasses) |
+| `Player`, `IsRoundRunning`, `Health`, `MaxHealth`, `Currency` | Any time (`Player` is null during `Load()`) |
+| `Heal`, `Damage` | Any time after `Player` exists |
+| `AddCurrency` | After the HUD exists (not in `Load()`) |
+| `DataDirectory` | Any time |
 
-Register an enemy before the zone that lists it: `RegisterZone` drops `EnemyTypes` values it cannot resolve
-and rejects the zone when none are left. Register an enemy with `Pixels` or `Texture` during `Load()`: once
-the monster atlas is built, that registration returns `false` and logs why. An enemy without a sprite can
-be registered later.
+## Ordering rules
 
-A `ModWeapon`, `ModPassive` or `ModItemDrop` registers its icon as part of `Register*`, during `Load()`.
-Icons for types derived directly from `Weapon` or `PassiveItem` are collected until the game loads the icon
-atlas, then applied once. `RegisterWeaponIcon` and `RegisterPassiveIcon` return `-1` after that and write
-an error to the log.
+- **Enemies before zones:** `RegisterZone` drops unknown `EnemyTypes` and rejects the zone if none remain.
+- **Zones before rooms, waves, and zone music:** `RegisterRoom`, `RegisterWave`, and `RegisterZoneMusic` look up `ZoneId` immediately.
+- **Weapons before cursors:** if a cursor starts with a custom weapon, register the weapon before calling `RegisterCursor`.
+- **Atlases lock on first draw:** weapon, passive, drop, cursor, and enemy sprites are baked into the game's atlases the first time the game requests each atlas. Calls after that point fail (drops fall back to the vanilla cell; enemies without sprites can still register later).
 
-`RegisterWave` and `RegisterRoom` resolve `ZoneId` when they run, so register the zone first. `RegisterRoom`
-reads the pool on every floor generation, so a room registered mid-run only affects the next floor.
+## Textures and `GraphicsDevice`
 
-An injection draws its effect types when it is created and a chance room draws its effects when the room is
-built, so `Register*Injection` and `RegisterChanceEffect` run in `Load()`.
-
-`LoadTexture` needs a `GraphicsDevice`, which does not exist during `Load()`:
+`LoadTexture` and `CreateTexture` need a `GraphicsDevice`, which does not exist during `Load()`:
 
 ```csharp
 Api.WhenGameReady(() =>
@@ -45,8 +36,6 @@ Api.WhenGameReady(() =>
 });
 ```
 
-`WhenGameReady` runs the callback immediately when `GameReady` has already fired and otherwise subscribes
-once; an exception from the callback is logged. A raw `GameReady` handler subscribed after the first frame
-never runs.
+`WhenGameReady` runs immediately if `GameReady` has already fired, or subscribes once if it has not. Exceptions inside the callback are caught and logged. Subscribing directly to `Api.Events.GameReady` after the first frame never runs.
 
-Everything runs on the game thread. Do not block in a handler.
+All Mod98 callbacks and game calls run on the main game thread. Do not block inside handlers.

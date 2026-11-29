@@ -1,7 +1,6 @@
 # Your first mod
 
-A mod is one BepInEx plugin DLL. This page builds a minimal one that registers a weapon on `ModWeapon`.
-It needs the game with Mod98 installed; see [Install](./install).
+A mod is a single BepInEx plugin DLL targeting `net6.0`. Install Mod98 first (see [Install](./install)).
 
 ## Project file
 
@@ -52,11 +51,7 @@ Create `MyMod/MyMod.csproj`:
 </Project>
 ```
 
-`GameDir` is the folder that holds `DS98.exe` and an installed Mod98 pack. Override it with
-`-p:GameDir=...` or `DS98_GAME_DIR` when Steam installed the game elsewhere.
-
-Every reference is `Private=false`: the game and Mod98 already provide those assemblies at run time, and a
-copied `Mod98.dll` breaks type identity.
+Override `GameDir` with `-p:GameDir=...` or the `DS98_GAME_DIR` environment variable if Steam installed the game elsewhere. Keep `<Private>false</Private>` on every reference so your build never copies `Mod98.dll` or game DLLs into `BepInEx/plugins/`.
 
 ## Plugin and weapon
 
@@ -105,21 +100,11 @@ public sealed class TestWeapon : ModWeapon
 }
 ```
 
-`ModWeapon` supplies the `ItemID` and `SpriteIndex` overrides, so the weapon does not call `ReserveItemId`,
-`RegisterWeaponIcon` or hand-write an icon slot. Registration instantiates `TestWeapon` once to read
-`Texture` and `Lore`, appends the 36x36 icon to the weapon atlas and assigns an item id derived from the
-assembly and type name.
+`ModWeapon` seals `ItemID` and `SpriteIndex`. During `RegisterWeapon<TestWeapon>()`, Mod98 constructs one temporary instance to read `Texture` and `Lore`, appends the 36x36 PNG to the weapon atlas, and assigns a deterministic item id from the assembly and full type name.
 
-`Title` and `UseWeapon` are still required: the first is the item name, the second runs once per shot.
-`Texture` is the path of a 36x36 PNG relative to the DLL, without the extension. A missing file or a
-different size rejects the registration, and the log names the type and the file.
+Every registered weapon type must be `public`, non-abstract, and have a public parameterless constructor. `Title` names the item, `Texture` points to a 36x36 PNG relative to the DLL (`.png` is appended if omitted), and `UseWeapon` runs on each shot. `PlayCustomSound` loads `assets/fire.wav` on the first shot and caches its `SoundID`; a missing WAV logs once without stopping the weapon from firing.
 
-The type must be `public`, non-abstract and have a public parameterless constructor. An empty `UseWeapon`
-registers a weapon that can be acquired and does nothing; add the attack there. That is also where the
-sound call belongs: the first shot loads `assets/fire.wav` and registers it, later shots reuse the cached
-sound id. A missing WAV file is logged once and does not stop the shot.
-
-## Files
+## Folder layout
 
 ```
 MyMod/
@@ -130,10 +115,9 @@ MyMod/
     fire.wav
 ```
 
-Asset paths resolve next to the DLL, so the `assets` folder has to be copied with the plugin. When several
-mods ship assets, give each one its own folder name, for example `MyModAssets/weapon.png`.
+Asset paths resolve relative to your plugin DLL. Give your asset folder a mod-specific name (for example `MyModAssets/weapon.png`) so it does not collide with other mods in `BepInEx/plugins/`.
 
-## Build and install
+## Build and run
 
 From `MyMod/`:
 
@@ -141,15 +125,12 @@ From `MyMod/`:
 dotnet build -c Release
 ```
 
-The DLL lands in `MyMod/bin/Release/net6.0/MyMod.dll`. Copy that file and the `assets` folder into
-`BepInEx/plugins/`, next to `Mod98.dll`, and start the game. The log shows `Loading [My Mod 1.0.0]` and
-`weapon registered: MyMod.TestWeapon`.
+Copy `MyMod/bin/Release/net6.0/MyMod.dll` and your asset folder into `BepInEx/plugins/` next to `Mod98.dll`, then start the game. Check `BepInEx/LogOutput.log` for `Loading [My Mod 1.0.0]` and `weapon registered: MyMod.TestWeapon`.
 
-The `mod98-testmod` repository is a working example built on the same base classes: a `ModWeapon`, a
-`ModProjectile` and a cursor.
+For a complete working project covering weapons, projectiles, passives, drops, enemies, and cursors, see the `mod98-testmod` repository.
 
 ## Next
 
-- [Weapons](./weapons): sounds, lore, level-up text and asset rules.
-- [Projectiles](./projectiles): fire a projectile with an animated texture.
-- [Content](./content): how item ids and icon slots are assigned.
+- [Weapons](./weapons): sounds, lore, level-up text, and defaults.
+- [Projectiles](./projectiles): animated projectile strips and pooling.
+- [Content](./content): item ids, atlas timing, and save cleanup.
