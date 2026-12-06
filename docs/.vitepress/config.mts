@@ -47,6 +47,7 @@ export default defineConfig({
           items: [
             { text: 'Run state', link: '/guide/run-state' },
             { text: 'Events', link: '/guide/events' },
+            { text: 'Config & packaging', link: '/guide/config-and-packaging' },
           ],
         },
         { text: 'Troubleshooting', link: '/guide/troubleshooting' },
@@ -57,6 +58,7 @@ export default defineConfig({
           items: [
             { text: 'Api', link: '/api/api' },
             { text: 'Events', link: '/api/events' },
+            { text: 'Vanilla IDs', link: '/api/vanilla-ids' },
           ],
         },
       ],

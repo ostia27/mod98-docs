@@ -1,20 +1,41 @@
 # Events
 
 ```csharp
-Api.Events.EnemyKilled    += () => { };
-Api.Events.LeveledUp      += () => { };
-Api.Events.WaveChanged    += () => { };
-Api.Events.HealthChanged  += () => { };
-Api.Events.WeaponAcquired += weapon => { };
-Api.Events.PassiveAcquired += (passive, index) => { };
-Api.Events.FrameUpdate    += () => { };
-Api.Events.GameReady      += () => { };
+Api.Events.RunStarted          += (zone, mode) => { };
+Api.Events.RunEnded            += () => { };
+Api.Events.FloorChanged        += floor => { };
+Api.Events.RoomEntered         += room => { };
+Api.Events.RoomCleared         += room => { };
+Api.Events.EnemyKilled         += () => { };
+Api.Events.EnemyDied           += (enemy, weapon, projectile) => { };
+Api.Events.BeforeEnemyDamaged  += ctx => { };
+Api.Events.BeforePlayerDamaged += ctx => { };
+Api.Events.LeveledUp           += () => { };
+Api.Events.WaveChanged         += () => { };
+Api.Events.HealthChanged       += () => { };
+Api.Events.WeaponAcquired      += weapon => { };
+Api.Events.PassiveAcquired     += (passive, index) => { };
+Api.Events.FrameUpdate         += () => { };
+Api.Events.GameReady           += () => { };
 ```
 
-Handlers run on the game thread, synchronously, in subscription order. On the first frame `FrameUpdate` runs
-first, then `GameReady`.
+## Modifying or canceling damage
 
-A throwing handler is caught and does not affect the game or the other handlers; after five failures in a row
-it is unsubscribed. The [Events reference](../api/events) has the exact rules and the failure budget.
+```csharp
+Api.Events.BeforeEnemyDamaged += ctx =>
+{
+    ctx.Damage *= 1.25f;
+    if (ctx.IsCritical)
+        Api.Heal(1f);
+};
 
-`FrameUpdate` runs every frame, and raising it allocates nothing. Keep the handler short.
+Api.Events.BeforePlayerDamaged += ctx =>
+{
+    if (myShieldActive)
+        ctx.Cancel = true;
+};
+```
+
+Handlers run synchronously on the game thread in subscription order. On the first update frame, `FrameUpdate` runs before `GameReady`. For callbacks that may subscribe after startup, use `Api.WhenGameReady`.
+
+Each handler runs inside its own `try/catch`; five consecutive exceptions unsubscribe that handler. `FrameUpdate` allocates nothing per frame, so keep handlers fast and non-blocking. See the [Events reference](../api/events).

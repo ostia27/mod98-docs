@@ -1,6 +1,6 @@
 # Zones
 
-A zone is a dungeon the player can run: a title, an enemy pool, a music track and the vanilla art it reuses.
+Register a `ZoneDefinition` with `Api.RegisterZone` during `Load()` to add a playable dungeon zone to Game Setup's Zone Selection menu.
 
 ```csharp
 using System.Collections.Generic;
@@ -25,6 +25,7 @@ public sealed class MyPlugin : BasePlugin
             Music = MusicPlayer.MusicID.Prison,
             ArtZone = ZoneManager.ZoneIDs.Prison,
             Boss = ZoneCharacter.CharacterID.Tap,
+            Texture = "assets/server_zone",
             EnemyTypes = new List<EnemyTypes> { EnemyTypes.Mage_Blue, EnemyTypes.Knight, EnemyTypes.Bat_II },
         };
 
@@ -34,47 +35,38 @@ public sealed class MyPlugin : BasePlugin
 }
 ```
 
-`RegisterZone` returns `false` and logs the reason when the definition is null, `Id` or `Title` is empty, `Id`
-is already taken, `SecondsPerRoom` is not positive, `Music`, `ArtZone` or `Boss` is a value the game cannot run,
-or `EnemyTypes` holds no valid value. `Id` is compared case-insensitively.
+`Id` is unique (case-insensitive). On success, Mod98 assigns `zone.ZoneID` starting at 100.
 
-## Values the game accepts
+## Accepted values
 
 | Field | Accepted |
 | --- | --- |
-| `EnemyTypes` | vanilla `EnemyTypes` values and ids assigned by `RegisterEnemy`; duplicates and unknown values are dropped, at least one valid value is required |
-| `Music` | vanilla `MusicPlayer.MusicID`, or OGG files set with `RegisterZoneMusic`; see [Music](#music) |
-| `ArtZone` | `Grove`, `Hollow`, `Dunes`, `Prison`, `Undercroft` or `Bastion` |
-| `Boss` | `Milo`, `Dusty`, `Tatter`, `Tap` or `MisterChannel` |
-| `SecondsPerRoom` | 1 or more (60 by default); copied into `ZoneData.secondsPerRoom`, which this build never reads |
+| `EnemyTypes` | Vanilla `EnemyTypes` and ids from `RegisterEnemy`; duplicates and unknown ids are dropped, and at least one valid id is required |
+| `Music` | Any vanilla `MusicPlayer.MusicID` (can be overridden with `RegisterZoneMusic`) |
+| `ArtZone` | `Grove`, `Hollow`, `Dunes`, `Prison`, `Undercroft`, or `Bastion` |
+| `Boss` | `Milo`, `Dusty`, `Tatter`, `Tap`, or `MisterChannel` |
+| `SecondsPerRoom` | Positive integer (default `60`, written to `ZoneData.secondsPerRoom`) |
+| `Texture` / `Pixels` | Optional 32x32 PNG path (or 32x32 `Color[]`) for the Zone Selection button and header icon; omitted uses `ArtZone`'s icon |
 
-Register an enemy with `RegisterEnemy` before a zone that lists its id: `RegisterZone` drops ids it does not
-know, and a zone left with no valid value is rejected; vanilla `EnemyTypes` values need no ordering.
+Register custom enemies before registering any zone that lists them. To inject a custom (or vanilla) enemy into an existing vanilla or mod zone without replacing its wave pool, call `Api.AddEnemyToZone`:
 
-The boss character is shared with the vanilla zone that uses it: defeating it in a mod zone sets the same
-defeat flag and unlocks the same program. `Swordy` is rejected because `ZoneCharacter` has no idle sprite for it,
-and `Toot` because it only appears next to `Tap`.
+```csharp
+Api.AddEnemyToZone("Grove", slime.EnemyType);
+``` `Swordy` (no idle sprite) and `Toot` (only spawns beside `Tap`) are rejected as bosses. Defeating a zone's boss shares progress and unlocks with the vanilla zone that owns that boss.
 
-## Music
+## Custom music
 
-`Music` picks a vanilla track. To use your own, call `RegisterZoneMusic` after the zone is registered:
+Call `Api.RegisterZoneMusic` after `RegisterZone` (or with a vanilla `ZoneIDs` name):
 
 ```csharp
 Api.RegisterZoneMusic(zone, "assets/explore.ogg", "assets/combat.ogg");
 ```
 
-Both files sit next to the mod DLL. The combat file is optional; without it the explore track is used for both
-states. Only OGG Vorbis is supported. While the zone is loaded, the game's music player plays these files
-through the same fades, pause and volume controls as vanilla music.
+Paths are relative to your plugin DLL and must be `.ogg` (OGG Vorbis). `combatPath` is optional and defaults to `explorePath`. The game's fades, pause, combat switching, and volume controls apply to custom tracks.
 
-## Starting the zone
+## Starting a zone from code
 
-A registered zone appears in Game Setup's Zone Selection next to the vanilla zones. Mod98 adds the button
-itself, after the vanilla ones, and draws it with the 32x32 icon of `ArtZone`. `ZoneData.Available()` stays
-`false` for a mod zone: the game's menu is not its only caller, and `GameManager.Initialize` takes the last
-available zone as `currentZone`, so a mod zone claiming `true` would become the zone the game starts in.
-`zone.ZoneID` is the `ZoneManager.ZoneIDs` value the call assigned, counted from 100 up. To start the zone
-without the menu:
+Mod zones appear after the vanilla zones in Zone Selection using `ArtZone`'s icon. `ZoneData.Available()` stays `false` so `GameManager.Initialize` does not boot directly into a mod zone. To launch one from code:
 
 ```csharp
 private static void Start(ZoneDefinition zone)
@@ -87,22 +79,10 @@ private static void Start(ZoneDefinition zone)
 }
 ```
 
-## What a mod zone reuses
+## Limits
 
-The game builds rooms with its own generator: the same `RoomData.RoomType` mix, the same shop and chance
-rooms, and the boss room holding the `Boss` character. `ArtZone` supplies the walls, doors, furniture and
-wallpaper, so a mod zone looks like the vanilla zone it borrows from. The type of the shop and chance rooms
-can be chosen per zone with `RegisterRoom`; see [Rooms](rooms).
-
-## Not supported
-
-- Custom room layouts. Rooms are built inside `RoomData.GenerateRoom` from `GameObject` and behaviour
-  internals, with no builder abstraction to hook, so only the room *types* can be chosen.
-- Custom zone icons: the button and the zone preview header reuse the cell of `ArtZone` in `Spr_UI_ZoneIcons`.
-- Zone-specific achievements and backgrounds beyond those of `ArtZone`.
-- Custom MIDI remixes: a custom track replaces both the normal and the MIDI variant.
-- `ZoneManager.ZoneIDs` stays a compile-time enum, so `Enum.IsDefined` is `false` for `zone.ZoneID`.
-
-## Save data
-
-`save.dat` stores no zone ids. Adding or removing a mod that registers zones leaves the save unchanged.
+- `ArtZone` supplies the walls, doors, furniture, and wallpaper (and the 32x32 menu icon when `Texture`/`Pixels` is omitted).
+- Room layouts are built by the vanilla generator; only shop and chance room types can be customized with [Rooms](./rooms).
+- Custom tracks replace both normal and MIDI variants.
+- `Enum.IsDefined` is `false` for `zone.ZoneID`.
+- `save.dat` stores no zone ids, so adding or removing zone mods does not affect saves.

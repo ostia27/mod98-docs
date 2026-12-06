@@ -1,8 +1,6 @@
 # Weapons
 
-`ModWeapon` is a `Weapon` that gets its item id and icon from Mod98. A subclass supplies the statistics,
-the title, the attack and a 36x36 texture; `ItemID` and `SpriteIndex` are sealed and read the values
-assigned by `Api.RegisterWeapon<T>()`.
+Subclass `ModWeapon` and register it with `Api.RegisterWeapon<T>()` during `Load()`. `ItemID` and `SpriteIndex` are sealed and filled by Mod98.
 
 ```csharp
 using DesktopSurvivors.Behaviors.Weapons;
@@ -27,17 +25,11 @@ public sealed class TestWeapon : ModWeapon
     }
 
     public override string Title => "Test Weapon";
-
     public override string BaseDescription => "Fires a homing shot.";
-
     public override string Texture => "assets/weapon";
-
     public override string LoreTitle => "Test Weapon";
-
     public override string Lore => "A weapon registered by the example mod.";
-
     public override string LevelUpDescription => "Damage increases.";
-
     public override string AdditionalNotes => "The shot follows the nearest enemy.";
 
     public override void UseWeapon()
@@ -47,100 +39,86 @@ public sealed class TestWeapon : ModWeapon
 }
 ```
 
-Register it during `Load()`:
-
 ```csharp
 if (!Api.RegisterWeapon<TestWeapon>())
     Log.LogError("TestWeapon was not registered");
 ```
 
-Registration creates one instance to read `Texture`, `LoreTitle` and `Lore`, so the constructor has to be
-public and parameterless. Keep it free of side effects; the temporary instance is discarded.
+Keep the constructor side-effect free: registration builds one temporary instance to read `Texture`, `LoreTitle`, and `Lore`, then discards it.
 
 ## Defaults
 
-`ModWeapon` keeps the members the game requires and gives them values a mod can override where that makes
-sense.
+`Title` and `UseWeapon` are abstract. Everything else has a default:
 
 | Member | Default |
 | --- | --- |
-| `ItemID` | Item id assigned by `ModItemRegistry`; sealed |
-| `SpriteIndex` | Weapon icon slot assigned by the atlas; sealed |
+| `ItemID` | Assigned by Mod98 (sealed) |
+| `SpriteIndex` | Assigned by weapon atlas (sealed) |
 | `BaseDescription` | `""` |
 | `Rarity` | `1f` |
 | `Obtained()` | `true` |
-| `EvolutionRequirements` | empty array |
+| `EvolutionRequirements` | Empty array |
 | `EvolvedTitle` | `Title + "+"` |
 | `EvolvedDescription` | `BaseDescription` |
 | `LoreTitle` | `Title` |
-| `Lore` | `""`, no Library entry |
-| `LevelUpDescription` | `""`, base implementation |
-| `AdditionalNotes` | `""`, base implementation |
+| `Lore` | `""` (no Library entry) |
+| `LevelUpDescription` | `""` (game default) |
+| `AdditionalNotes` | `""` (game default) |
 | `Texture` | `<namespace with slashes>/<class name>.png` |
-
-`Title` and `UseWeapon` stay abstract, so the mod supplies both.
 
 ## Texture
 
-`Texture` is a path relative to the mod DLL. A path without an extension gets `.png` appended, so
-`assets/weapon` reads `assets/weapon.png`. The image must be exactly 36x36.
-
-The file is decoded during registration with `Api.LoadPixels`, which needs no `GraphicsDevice`, and the
-36x36 cell is appended to `Spr_UI_WeaponIcons`. A missing file, an unreadable file or a different size
-returns `false` and writes the reason to the log; the weapon is not registered then.
-
-The icon is repeated down the atlas rows by the atlas builder, so the evolved weapon animation uses the
-same image without extra work.
+`Texture` is relative to your plugin DLL; `.png` is appended if omitted. The image must be **36x36**. Mod98 decodes it during `Load()` with `Api.LoadPixels` and appends it to every row of `Spr_UI_WeaponIcons` (so evolved weapon rows never draw blank). Missing, unreadable, or wrongly sized images reject registration and log the reason.
 
 ## Sounds
 
-`PlayCustomSound` takes a path relative to the DLL, a volume, a pitch and a pan:
+Call `PlayCustomSound` inside `UseWeapon`:
 
 ```csharp
 PlayCustomSound("assets/fire", 0.8f, -0.1f);
 PlayCustomSound("assets/hit.wav", 1f, 0f, 0.3f);
 ```
 
-A path without an extension gets `.wav` appended. Volume is clamped to 0..1, pitch and pan to -1..1. The
-first call reads the file, registers a custom `SoundID` and caches it per assembly and path; later calls
-reuse the id. A missing or unreadable file is logged once and ignored, so the weapon still fires.
+Paths are relative to the DLL (`.wav` appended if omitted). Volume clamps to `0..1`; pitch and pan clamp to `-1..1`. The first call loads the WAV, registers a custom `SoundID`, and caches it per assembly and path. Missing files log once without stopping the weapon from firing. `PlaySound` is an alias for `PlayCustomSound`.
 
-`PlaySound` is the original name for the same method and forwards to `PlayCustomSound`.
-
-To play a sound outside a `ModWeapon`, register it once and keep the id:
+Outside a `ModWeapon`, call `Api.RegisterSound("assets/fire")` once and cache the returned `SoundID` (calling it per shot leaks a new id every frame):
 
 ```csharp
 using DesktopSurvivors.Core;
 
-SoundID fire = Api.RegisterSound("assets/fire");   // .wav appended, (SoundID)(-1) on failure
+SoundID fire = Api.RegisterSound("assets/fire");
 SoundPlayer.PlaySound(fire, 0.8f);
 ```
 
-Do not call `Api.RegisterSound(path)` from `Update` or `UseWeapon` without caching the result: each call
-reserves a new id. See [Assets](./assets).
+## Lore and descriptions
 
-## Lore
+- **`Lore` / `LoreTitle`:** any non-empty `Lore` adds an unlocked Library entry keyed by the weapon type (re-applied whenever `LibraryItemManager.Initialize` runs). Leaving `Lore` empty skips the Library.
+- **`BaseDescription`:** shown on item cards and in Discovery.
+- **`LevelUpDescription`:** replaces the level-up card text when non-empty.
+- **`AdditionalNotes`:** appended below `BaseDescription` and above the stat block when non-empty.
 
-`Lore` is the text of the weapon's Library entry. A non-empty value adds an unlocked entry keyed by the
-weapon type; `LoreTitle` is its heading and defaults to `Title`. The entry is re-added whenever the game
-rebuilds the Library, so no menu code is involved. An empty `Lore` means no Library entry, and
-`LoreTitle` alone changes nothing.
+## Evolutions / corruption recipes
 
-`Lore` is separate from `BaseDescription`: the description appears on item cards and in the Discovery
-list, the lore text appears in the Library.
+Declare evolution requirements directly on a `ModWeapon` with `Api.RequirePassive<T>()` or `Api.RequireWeapon<T>()`:
 
-## Level-up text
+```csharp
+public override EvolutionRequirement[] EvolutionRequirements => new[]
+{
+    Api.RequirePassive<TestPassive>(),
+};
+```
 
-`LevelUpDescription` replaces the text on the level-up card. The default returns an empty string, which
-is also what an unmodified `Weapon` returns.
+Or attach an evolution recipe externally (for a custom or vanilla weapon) during `Load()`:
 
-`AdditionalNotes` is appended to the detailed weapon description, below `BaseDescription` and above the
-stat block. Leave it empty to keep the default layout.
+```csharp
+Api.RegisterEvolution<TestWeapon, TestPassive>();
+```
 
-## Firing
+Mod98 automatically registers the corruption pairing icons in `LevelUpMenu` and validates the requirement in `Weapon.EvolveRequirementMet()`.
 
-`UseWeapon` runs once per shot. Create the projectile there with `GetOrCreateProjectile<T>()`, which
-reuses pooled objects, and set `owner`:
+## Firing projectiles
+
+Spawn pooled projectiles inside `UseWeapon` with `GetOrCreateProjectile<T>()` and set `owner`:
 
 ```csharp
 TestProjectile projectile = GetOrCreateProjectile<TestProjectile>();
@@ -148,10 +126,4 @@ projectile.owner = this;
 projectile.SetDirection(new Microsoft.Xna.Framework.Vector2(1f, 0f), rotate: true);
 ```
 
-See [Projectiles](./projectiles) for the projectile base class and its animation.
-
-## Registration order
-
-Weapon icons are collected until the game loads the weapon atlas, which happens on first use. Register
-weapons in `Load()`; a later call returns `false` with `the atlas was already built`. See
-[When to call](./lifecycle).
+See [Projectiles](./projectiles).

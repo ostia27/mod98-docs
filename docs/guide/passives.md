@@ -1,8 +1,6 @@
 # Passives
 
-`ModPassive` is a `PassiveItem` that gets its item id and icon from Mod98. A subclass supplies a title, the
-stat it changes and a 32x32 texture; the id and the icon slot are sealed and filled by
-`Api.RegisterPassive<T>()`.
+Subclass `ModPassive` and register it with `Api.RegisterPassive<T>()` during `Load()`. `ItemID` and `SpriteIndex` are sealed and filled by Mod98.
 
 ```csharp
 using DesktopSurvivors.Managers;
@@ -11,51 +9,47 @@ using Mod98;
 public sealed class TestPassive : ModPassive
 {
     public override string Title => "Test Passive";
-
     public override string Description => $"Reach +{GetIncreaseAmount()}.";
-
     public override int BaseMaxLevel => 5;
-
     public override string Texture => "assets/passive";
-
     protected override float IncreaseAmount => 2f;
 
     protected override ref float GetTargetStat() => ref GameManager.GetPlayerStats().reach;
 }
 ```
 
-Register it during `Load()`:
-
 ```csharp
 if (!Api.RegisterPassive<TestPassive>())
     Log.LogError("TestPassive was not registered");
 ```
 
-Registration creates one instance to read `Texture` and `Title`, so the constructor has to be public and
-parameterless. The type must be public and non-abstract.
+The class must be `public`, non-abstract, and have a public parameterless constructor.
 
-## Required members
+## Required and optional members
 
-`Title` is the item name. Two passives with the same empty title share one Discovery entry; a second empty
-one breaks the Discovery list at startup, and the registration logs a warning. Use a unique title.
-
-`GetTargetStat` returns a `ref float` to the field the passive changes. It is called on every level-up and
-on `RevertEffect`, so it has to return the same field each time:
+- **`Title` (required):** must be unique and non-empty. Discovery keys entries by title, so two passives with an empty title break the Discovery list at startup (registration logs a warning if `Title` is empty).
+- **`GetTargetStat()` (optional):** returns a `ref float` to a `PlayerStats` field modified on level-up and `RevertEffect` (see [Vanilla IDs](../api/vanilla-ids#playerstats-fields-playerstats)). If you omit it, `ModPassive` points it at an internal dummy field so you can build behavior-only passives cleanly.
+- **`OnLevelUp(int newLevel)` / `OnReverted()` (optional):** virtual hooks called each time the passive levels up and when `RevertEffect()` runs:
 
 ```csharp
-protected override ref float GetTargetStat() => ref GameManager.GetPlayerStats().power;
-```
+public sealed class VampirePassive : ModPassive
+{
+    public override string Title => "Leech";
+    public override string Description => "Heal 1 HP per level on every 5th kill.";
+    public override int BaseMaxLevel => 3;
+    public override string Texture => "assets/leech";
 
-`PlayerStats` exposes the usual fields: `maxHealth`, `recovery`, `armor`, `power`, `cooldown`, `area`,
-`amount`, `attackSpeed`, `luck`, `growth`, `fortune`, `reach`, `critChance`, `shield`, `screenSaver`,
-`revives`, `danger`, `reflection`, `clockSpeed` and `recycling`.
+    protected override void OnLevelUp(int newLevel) => LogLevel = newLevel;
+    protected override void OnReverted() => LogLevel = 0;
+}
+```
 
 ## Defaults
 
 | Member | Default |
 | --- | --- |
-| `ItemID` | Item id assigned by `ModItemRegistry`; sealed |
-| `SpriteIndex` | Passive icon slot assigned by the atlas; sealed |
+| `ItemID` | Assigned by Mod98 (sealed) |
+| `SpriteIndex` | Assigned by passive atlas (sealed) |
 | `Description` | `""` |
 | `BaseMaxLevel` | `1` |
 | `Rarity` | `1f` |
@@ -64,40 +58,17 @@ protected override ref float GetTargetStat() => ref GameManager.GetPlayerStats()
 | `IsPercentIncrease` | `false` |
 | `Texture` | `<namespace with slashes>/<class name>.png` |
 
-`Description` is shown on the level-up card and in the Library. Override it whenever the stat change is not
-obvious: the game appends `Max Level` to it but does not derive the stat text.
+`GetMaxLevel()` adds Dusty Plant harvests to `BaseMaxLevel`. Override `Description` to explain the stat change; the game appends `Max Level` automatically.
 
-`BaseMaxLevel` is the cap before Dusty Plant harvests. `GetMaxLevel()` reports `BaseMaxLevel` plus the
-harvests, so the passive keeps the vanilla behaviour.
+## Flat vs percentage increase
 
-`Rarity` is the weight the level-up pool uses. `Obtained()` returning `true` puts the passive into the pool
-and the Discovery list; override it to add an unlock condition.
-
-## Increase
-
-`IncreaseAmount` is added to the target stat on every level. With `IsPercentIncrease` false it is an
-absolute value; with it true, the passive adds `GetTargetStat() * IncreaseAmount`:
+When `IsPercentIncrease` is `false`, `IncreaseAmount` is added directly each level. When `true`, the passive adds `GetTargetStat() * IncreaseAmount`:
 
 ```csharp
 protected override float IncreaseAmount => 0.1f;
-
-protected override bool IsPercentIncrease => true;   // +10% of the current value per level
+protected override bool IsPercentIncrease => true;
 ```
-
-`GetIncreaseAmount()` and `GetIsPercentIncrease()` expose the same values for the description text.
 
 ## Texture
 
-`Texture` is a path relative to the mod DLL, with `.png` appended when the path has no extension. The
-image must be exactly 32x32. It is decoded during registration with `Api.LoadPixels`, which needs no
-`GraphicsDevice`, and appended to `Spr_UI_PassiveIcons`.
-
-A missing file, an unreadable file or a different size returns `false` from `RegisterPassive` and writes
-the reason to the log. The icon cells are collected until the game builds the passive atlas, so register
-during `Load()`.
-
-## Registration order
-
-The item id is derived from the assembly and type name and is stable across sessions. Weapons, passives and
-item drops share the id space, so a passive never takes the id of another mod item. See
-[Content](./content).
+`Texture` is relative to the mod DLL (`.png` appended if omitted) and must be **32x32**. Mod98 decodes it in `Load()` with `Api.LoadPixels` and appends it to `Spr_UI_PassiveIcons`. Missing, unreadable, or wrongly sized images reject registration and log the reason.
