@@ -1,27 +1,21 @@
 # mod98-docs
 
-Documentation site for [Mod98](../mod98), built with VitePress.
+Documentation site for [Mod98](https://github.com/ostia27/mod98), published at https://ostia27.github.io/mod98-docs/.
+
+Built with VitePress.
 
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm run build    # static site in docs/.vitepress/dist
+npm run build    # outputs to docs/.vitepress/dist
 ```
 
-## Deploy
+## Deployment
 
-`.github/workflows/docs.yml` builds the site and publishes it to GitHub Pages on every push to `main`.
+`.github/workflows/docs.yml` builds and deploys to GitHub Pages on every push to `main` (repo settings: Pages -> Source -> GitHub Actions).
 
-Repository settings → *Pages* → *Source*: **GitHub Actions**.
-
-Base path: `DOCS_BASE` defaults to `/<repo>/` in CI. For a custom domain set the repository variable
-`VITEPRESS_BASE_PATH` to `/`. Locally:
+In CI, `DOCS_BASE` defaults to `/<repo>/`. If you use a custom domain, set the `VITEPRESS_BASE_PATH` repository variable to `/`. To preview a subpath build locally:
 
 ```bash
-MSYS_NO_PATHCONV=1 DOCS_BASE=/mod98-docs/ npm run build   # Git Bash on Windows
+MSYS_NO_PATHCONV=1 DOCS_BASE=/mod98-docs/ npm run build
 ```
-
-## Version
-
-VitePress is pinned to **1.6.4**, the current stable. The 2.0 line is still alpha (ESM-only, Vite 7/8,
-Node 20.19+); the config is already `.mts`, so upgrading is a dependency bump and a re-test.
